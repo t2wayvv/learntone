@@ -3,7 +3,7 @@ services:
     name: learntone
     runtime: static
     branch: main
-    buildCommand: node --test test/session.test.js test/site.test.js
+    buildCommand: node --test test/session.test.js test/site.test.js test/learning.test.js test/flow.test.js
     staticPublishPath: ./public
     headers:
       - path: /sw.js

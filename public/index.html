@@ -8,28 +8,35 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<title>LearnTone · Major &amp; minor</title>
+<title>LearnTone</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="learning.js"></script>
+<script defer src="theory.js"></script>
 <script defer src="session.js"></script>
 <script defer src="player.js"></script>
+<script defer src="app.js"></script>
 </head>
 <body>
-<header><strong><i aria-hidden="true"></i>LearnTone</strong><span id="mode">Browser</span></header>
-<main>
-<section>
-<div class="art">
-<svg viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true" id="waves"></svg>
-<small>01 &nbsp; / &nbsp; CHORDS</small>
-<h1>Major <em>&amp;</em> minor</h1>
+<header>
+<button class="brand" data-go="home" aria-label="LearnTone home"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path stroke="#ff334b" stroke-width="5" stroke-linecap="round" d="M6 12v8M16 3v26M26 8v16"/></svg>LearnTone</button>
+<nav aria-label="Main"></nav>
+<button data-go="settings" id="settings" aria-label="Settings"></button>
+</header>
+<div id="warning" role="alert"></div>
+<main tabindex="-1"></main>
+<section id="player" hidden>
+<div class="cover">
+<small>CHORDS &nbsp; / &nbsp; LEVEL 01</small>
+<h1 id="quality"></h1>
+<div id="notes"></div>
 </div>
-<div class="controls">
-<div class="row"><h2 id="quality">C major</h2><span id="notes">C · E · G</span></div>
-<p id="status" role="status">Preparing audio…</p>
-<audio controls preload="auto" aria-label="Two minutes of alternating major and minor chords"></audio>
+<div class="panel">
+<div class="row"><button id="prev" aria-label="Previous chord"></button><span id="status"></span><button id="next" aria-label="Next chord"></button></div>
+<audio controls preload="auto" aria-label="Listen to piano chords"></audio>
+<div class="row"><label><input id="loop" type="checkbox"> Continuous</label><a download="LearnTone.wav" id="save">Save WAV</a></div>
 </div>
+<button data-go="setup" class="secondary wide">Change session</button>
+<button data-start="practice" class="primary wide">Practise these chords</button>
 </section>
-<h3>Try listening hands-free</h3>
-<p>Press play, then lock your phone for 45 seconds. Unlock it and switch to another app for 45 seconds. Listen for a change every 12 seconds.</p>
-<div class="row"><a download="LearnTone.wav" id="save">Save WAV</a><span id="offline">Checking offline access…</span></div>
-</main>
+<footer><span id="mode"></span> · <span id="offline">Checking offline access…</span></footer>
 </body></html>

@@ -2,10 +2,9 @@
 globalThis.listeningSession = (() => {
   const rate = 22050
   const root = 60
-  const qualities = [
-    { name: 'C major', notes: 'C · E · G', intervals: [0, 4, 7] },
-    { name: 'C minor', notes: 'C · E♭ · G', intervals: [0, 3, 7] }
-  ]
+  const qualities = learning.qualities.map((q,i)=>({
+    ...q, name:'C '+q.name.toLowerCase(), notes:learning.spell(0,i).join(' · ')
+  }))
   const repeats = 4
   const spacing = 2.5
   const group = repeats * spacing + 2
@@ -20,29 +19,83 @@ globalThis.listeningSession = (() => {
     }
   }
 
-  // Render each triad once. A brief hammer attack, decaying partials and
-  // a soft damper release approximate a piano without external recordings.
-  function triad(intervals) {
-    const samples = new Int16Array(rate * 2)
-    for (let i = 0; i < samples.length; i++) {
-      const t = i / rate
-      const envelope = (1 - Math.exp(-260*t)) * Math.min(1, (2-t)/0.38) ** 2
-      let value = 0
-      for (const interval of intervals) {
-        const phase = 2 * Math.PI * frequency(root + interval) * t
-        value += Math.sin(phase) * Math.exp(-1.35*t)
-          + 0.42 * Math.sin(2.001*phase) * Math.exp(-2.2*t)
-          + 0.18 * Math.sin(3.004*phase) * Math.exp(-3.3*t)
-          + 0.09 * Math.sin(4.01*phase) * Math.exp(-6*t)
-          + 0.05 * Math.sin(6.03*phase) * Math.exp(-14*t)
+  // Each partial is a damped oscillator. Its recurrence avoids per-sample
+  // trigonometry, so the required keys can be rendered once on a phone.
+  function addPartial(output, hz, gain, decay) {
+    const angle = 2 * Math.PI * hz / rate
+    const radius = Math.exp(-decay / rate)
+    const a = 2 * radius * Math.cos(angle)
+    const b = radius * radius
+    let previous = -gain * Math.sin(angle) / radius
+    let current = 0
+    for (let i = 0; i < output.length; i++) {
+      output[i] += current
+      const next = a * current - b * previous
+      previous = current
+      current = next
+    }
+  }
+
+  function pianoKey(midi) {
+    const sound = new Float32Array(rate * 2)
+    // Slightly different string tunings give a moving sustain. String
+    // stiffness stretches upper partials while leaving the first in tune.
+    const fundamental = frequency(midi)
+    const spectrum = [1, .52, .31, .12, .09, .055, .018, .012, .023, .013]
+    spectrum.forEach((gain, index) => {
+      const n = index + 1
+      const hz = fundamental * n * Math.sqrt(1 + .00024 * (n*n - 1))
+      const decay = .82 + .44 * index + .055 * index * index
+      addPartial(sound, hz, gain * .58, decay)
+      addPartial(sound, hz * .9991, gain * .22, decay + .38)
+      addPartial(sound, hz * 1.0012, gain * .20, decay + .26)
+    })
+    // Short, muted soundboard response to the hammer strike.
+    addPartial(sound, 112, .21, 33)
+    addPartial(sound, 186, .12, 45)
+    for (let i = 0; i < sound.length; i++) {
+      sound[i] *= 1 - Math.exp(-i / (rate * .004))
+    }
+    return sound
+  }
+
+  // Use the same touch variations for both qualities to keep comparisons fair.
+  const touches = [
+    { delays: [0, 7, 11], gains: [1, .98, .93], release: 1.47 },
+    { delays: [3, 0, 6], gains: [.91, .95, .88], release: 1.33 },
+    { delays: [0, 4, 8], gains: [.97, 1, .94], release: 1.42 },
+    { delays: [5, 2, 0], gains: [.94, .94, .91], release: 1.55 }
+  ]
+
+  function triad(notes, touch) {
+    const mix = new Float32Array(rate * 2)
+    notes.forEach((note, index) => {
+      const offset = Math.round(touch.delays[index] * rate / 1000)
+      for (let i = offset; i < mix.length; i++) {
+        mix[i] += note[i - offset] * touch.gains[index]
       }
-      samples[i] = Math.round(5000 * envelope * value)
+    })
+    const samples = new Int16Array(mix.length)
+    for (let i = 0; i < mix.length; i++) {
+      const t = i / rate
+      const damper = Math.exp(-9 * Math.max(0, t - touch.release))
+      const fade = Math.min(1, (mix.length - 1 - i) / (.06 * rate))
+      samples[i] = Math.round(5350 * mix[i] * damper * fade)
     }
     return samples
   }
 
-  function render() {
-    const bytes = duration * rate * 2
+  function sample(key,quality,variant=0,keys=new Map()) {
+    const notes = learning.chord(root + key,quality).map(midi => {
+      if (!keys.has(midi)) keys.set(midi, pianoKey(midi))
+      return keys.get(midi)
+    })
+    return triad(notes,touches[variant % touches.length])
+  }
+
+  function render(track) {
+    const length = track ? track.duration : duration
+    const bytes = length * rate * 2
     const buffer = new ArrayBuffer(44 + bytes)
     const header = new DataView(buffer)
     const label = (offset, text) => [...text].forEach((c,i) => header.setUint8(offset+i,c.charCodeAt(0)))
@@ -58,15 +111,20 @@ globalThis.listeningSession = (() => {
     header.setUint16(34, 16, true)
     label(36,'data')
     header.setUint32(40, bytes, true)
-    const clips = qualities.map(q => triad(q.intervals))
-    for (let start = 0; start < duration; start += group) {
-      const clip = clips[(start / group) % clips.length]
-      for (let n = 0; n < repeats; n++) {
+    const keys = new Map()
+    const clips = new Map()
+    const blocks = track?.blocks ?? Array.from({length:10},(_,i)=>({root:0,quality:i%2}))
+    for (const [index,block] of blocks.entries()) {
+      const start = index * (track?.group ?? group)
+      for (let n = 0; n < (track?.repeats ?? repeats); n++) {
+        const id = [block.root,block.quality,n%4].join()
+        if (!clips.has(id)) clips.set(id,sample(block.root,block.quality,n,keys))
+        const clip = clips.get(id)
         const offset = (start + n * spacing) * rate
         for (let i = 0; i < clip.length; i++) header.setInt16(44 + 2*(offset+i), clip[i], true)
       }
     }
     return buffer
   }
-  return { rate, duration, repeats, group, qualities, position, render, frequency }
+  return { rate, duration, repeats, group, qualities, position, render, frequency, sample }
 })()

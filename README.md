@@ -2,7 +2,7 @@
 
 Listen first. Test second. Master through repetition.
 
-LearnTone is a mobile-first ear training website. Phase 0 tests whether a single generated audio file keeps playing in Safari and in an installed web app. **Physical iPhone validation is pending.** Development stops here until those results are available. See [the checklist](ROADMAP.md).
+LearnTone is a mobile-first ear training website with an independent Music Theory section. The home screen opens a two-minute listening session by default. Choose Chords to compare major and minor, practise with feedback or take a 5, 10, 15 or 20-question test. Listen lets you select one or both patterns, a fixed or random root and one to eight repetitions. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. Progressions and melodies are planned. See [the checklist](ROADMAP.md).
 
 ## Run on your Mac
 
@@ -12,7 +12,7 @@ Use Node.js 20+ and the Mac's OpenSSL command. No packages, accounts or API keys
     npm test
     npm start
 
-Open http://127.0.0.1:4173/ on the Mac. Stop with Control-C. Opening public/index.html directly also allows a basic player check without the offline cache. The sandbox blocked Git initialisation. Run `git init` in the project folder if you want version control.
+Open http://127.0.0.1:4173/ on the Mac. Stop with Control-C. Opening public/index.html directly also allows a basic player check without the offline cache.
 
 ## Test on your iPhone over private Wi-Fi
 
@@ -28,7 +28,7 @@ A phone accessing the Mac's LAN address needs trusted HTTPS for the [service wor
 
 ## Listening checklist
 
-Start at low volume. Use a silent app like Notes when switching. Avoid competing media or force-quitting LearnTone during playback. Record iPhone model, iOS version, speaker or headphones, Low Power Mode and any interruption time.
+Choose Listen, both qualities, C and four repetitions. Start at low volume. Use a silent app like Notes when switching. Avoid competing media or force-quitting LearnTone during playback. Record iPhone model, iOS version, speaker or headphones, Low Power Mode and any interruption time.
 
 | Check | Safari | Home Screen |
 | --- | --- | --- |
@@ -44,19 +44,22 @@ If playback stops, note whether the timer froze, restarted or advanced silently.
 
 ## Implementation and evidence
 
-- public/session.js defines root-relative triads [0,4,7] and [0,3,7] over MIDI 60, tuned to A4 = 440 Hz. Two synthesised piano-like clips use decaying harmonics and damped releases. No recordings, third-party libraries or speech are used. This is a test timbre. Sampled piano selection and commercial licence review remain open.
-- Each clip lasts two seconds. Four attacks spaced 2.5 seconds apart form a 12-second group including a longer final rest. Five major/minor pairs fill one 22,050 Hz mono PCM16 WAV of 5,292,044 bytes. Memory grows with duration. Do not extend this approach to hour-long sessions without mobile profiling and chunking or compression.
+- public/learning.js defines root-relative triads [0,4,7] and [0,3,7], scale degrees, questions, scheduling and scoring. public/session.js renders at A4 = 440 Hz with C4 as the default root. Synthesised piano keys use slightly detuned strings, decaying partials and damped releases. Each chord uses four variations in strike timing, volume and release. No recordings, third-party libraries or speech are used. This is a test timbre. Sampled piano selection and commercial licence review remain open.
+- Each clip lasts two seconds. By default, four attacks spaced 2.5 seconds apart form a 12-second group including a longer final rest. Five major/minor pairs fill one 22,050 Hz mono PCM16 WAV of 5,292,044 bytes. Memory grows with duration. Do not extend this approach to hour-long sessions without mobile profiling and chunking or compression.
 - public/player.js creates one in-memory blob URL for the native HTML audio player and download. The play gesture starts a complete track. No background JavaScript timers schedule notes. The label follows playback time. Media Session metadata and controls are optional and browser-dependent.
-- public/sw.js caches only the static shell and icons. Audio is regenerated on load. Increment the cache version with shell changes and close all old tabs for activation. Browser storage can be evicted.
+- public/sw.js caches only the static shell and icons. Audio is generated on demand. Increment the cache version with shell changes and close all old tabs for activation. Browser storage can be evicted.
 - scripts/ contains local development tooling only. The Render Blueprint runs the audio and site checks and publishes only **public**. No runtime server is required. Never publish the project root.
-- npm test verifies rendered pitches, timing, silence, peak bounds, WAV structure, display mapping, certificate generation and static cache resource availability. macOS afinfo independently read a 120-second WAV. The sandbox denied listening sockets and headless Chrome aborted. No live HTTP or HTTPS connection, browser playback, offline restart, installation, audio quality or physical device behaviour has been verified.
+- npm test verifies rendered pitches, timing, silence, peak bounds, WAV structure, display mapping, certificate generation and static cache resource availability. macOS afinfo independently read a 120-second WAV. The sandbox denied listening sockets and headless Chrome aborted. The user heard the original track after locking their phone and described the sound as robotic. The revised sound needs a listening test. Offline restart, installation, controls and app switching remain unverified.
 
-## Planned architecture
+## Learning and progress
 
-Keep theory and scheduling independent of the interface. Use semitone intervals for chord quality and scale degrees for major-key progressions and melodies. Share the event timeline between interactive Web Audio and passive rendering. Separate exercises, answer validation and versioned local progress from the PWA shell. Track listening exposure independently of assessed mastery. Add typed modules and tooling as the curriculum grows. No backend is needed for the planned MVP.
+- public/theory.js spells notes by key signature. public/app.js handles navigation and recall. Whole-scale and individual recall scores are kept by key, independently of chord scores.
+- Interactive playback uses Web Audio with the same PCM synthesis as offline rendering. Leaving the session stops playback. Locking the phone keeps the page open. The browser controls background support.
+- Local storage key learntone.progress holds version 1 preferences, resumable sessions, exposure time, practice and test statistics, the last 100 test results and six activity entries. Clearing site data removes these. A reveal is ungraded. Resuming a question restarts its timer. Test retries also count toward the level totals.
+- npm test includes a simulated UI walkthrough, all major key signatures, transposition, inversion, generated audio, persistence and score checks. Real-device verification is still needed. Try a random-root comparison, a five-question test with a retry, an F♯ major scale drill, light mode and an offline reload.
 
 ## Render deployment
 
-Use a private GitHub repository named t2wayvv/learntone, either empty or initialised with GitHub's default README. From the project root run `bash scripts/publish.sh` with GitHub authentication configured. The script preserves the starter commit, replaces the default heading with this guide, tests the site, commits the listed project files and pushes main without force.
+The existing Render Static Site uses main and publishes only public. Run `bash scripts/publish.sh` from the project directory with GitHub authentication when ready to publish. It runs deployment tests, commits the listed project files and pushes main. The build command for manual Render configuration is `node --test test/session.test.js test/site.test.js test/learning.test.js test/flow.test.js`. The optional render.yaml defines the same deployment for Blueprint users. No second site is needed.
 
-In Render choose New → Blueprint, connect t2wayvv/learntone and use render.yaml on main. Check the preview contains only a static site and no paid resources. Apply and open the assigned HTTPS URL in Safari. Follow the listening checklist above for both Safari and the Home Screen icon. Skip local certificate setup when using Render. Future pushes to main deploy through Render. Bump the service worker cache version whenever public files change.
+After a deploy, open the assigned HTTPS URL in Safari. The first visit can still use the previous cache. Close all LearnTone tabs and Home Screen windows and reopen to activate the new worker. Skip local certificate setup when using Render.

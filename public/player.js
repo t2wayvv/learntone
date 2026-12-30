@@ -4,32 +4,91 @@ const session = globalThis.listeningSession
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches
 find('mode').textContent = installed ? 'Home Screen' : 'Browser'
 
-for (let n = 0; n < 62; n++) {
-  const line = document.createElementNS('http://www.w3.org/2000/svg','path')
-  const y = 55 + n * 2
-  line.setAttribute('d',`M-20 ${y} C120 ${y-180+n*4} 160 ${y+220-n*6} 265 ${y+4-n*1.7} S370 ${y-160+n*5} 440 ${y+20}`)
-  find('waves').append(line)
-}
-
-function update() {
-  const {quality, repeat} = session.position(audio.currentTime)
-  find('quality').textContent = quality.name
-  find('notes').textContent = quality.notes
-  const state = audio.ended ? 'Finished' : audio.paused ? 'Paused' : 'Playing'
-  const text = audio.error ? 'Playback failed. Try saving the WAV.' :
-    `${state} · Repeat ${repeat} of ${session.repeats}`
-  if (find('status').textContent !== text) find('status').textContent = text
-}
-for (const event of ['timeupdate','playing','pause','ended','error','seeked']) audio.addEventListener(event,update)
-document.addEventListener('visibilitychange',update)
-audio.src = find('save').href = URL.createObjectURL(new Blob([session.render()], {type:'audio/wav'}))
-update()
-
+const player = (() => {
+  let track, context, source, url, last=0, seeking=false
+  const blockAt = t => Math.min(track.blocks.length-1, Math.floor(t/track.group))
+  function update() {
+    if (!track) return
+    const time = audio.currentTime
+    const {root,quality} = track.blocks[blockAt(time)]
+    const repeat = Math.min(track.repeats,1+Math.floor(time%track.group/2.5))
+    find('quality').textContent = learning.roots[root]+' '+learning.qualities[quality].name.toLowerCase()
+    find('notes').textContent = learning.spell(root,quality).join('   ·   ')
+    find('status').textContent = audio.error ? 'Audio unavailable' : audio.ended ? 'Session complete' :
+      'Repeat '+repeat+' of '+track.repeats
+  }
+  function tick() {
+    if (!track || seeking || audio.seeking) return
+    const time=audio.currentTime
+    // Split elapsed media time at pattern boundaries, including after a lock.
+    if(time>last) {
+      while(last<time && last<track.duration) {
+        const index=blockAt(last)
+        const end=Math.min(time,(index+1)*track.group)
+        if(end<=last) break
+        player.credit(track.blocks[index].quality,end-last)
+        last=end
+      }
+    }
+    last=time
+    player.savePosition(time)
+    update()
+  }
+  audio.onseeking=()=>{seeking=true}
+  audio.onseeked=()=>{seeking=false; last=audio.currentTime;tick()}
+  audio.ontimeupdate=tick
+  audio.onpause=tick
+  audio.onended=tick
+  audio.onerror=update
+  document.addEventListener('visibilitychange',tick)
+  function stop(unload=false) {
+    if (source) {source.stop(); source.disconnect(); source=null}
+    audio.pause()
+    if (track && unload) {
+      track=null
+      audio.removeAttribute('src')
+      audio.load()
+      URL.revokeObjectURL(url)
+      url=null
+    }
+  }
+  function playNote(root,quality) {
+    stop()
+    context ??= new (window.AudioContext || window.webkitAudioContext)()
+    const ready=context.resume()
+    const pcm=session.sample(root,quality)
+    const buffer=context.createBuffer(1,pcm.length,session.rate)
+    const channel=buffer.getChannelData(0)
+    for (let i=0;i<pcm.length;i++) channel[i]=pcm[i]/32768
+    source=context.createBufferSource()
+    source.buffer=buffer
+    source.connect(context.destination)
+    source.start()
+    return ready
+  }
+  function load(next,offset,loop) {
+    stop()
+    track=null
+    if(url) URL.revokeObjectURL(url)
+    url=URL.createObjectURL(new Blob([session.render(next)],{type:'audio/wav'}))
+    track=next
+    last=offset
+    seeking=false
+    audio.src=find('save').href=url
+    audio.loop=find('loop').checked=loop
+    audio.currentTime=offset
+    update()
+    return audio.play()
+  }
+  find('prev').onclick=()=>{audio.currentTime=Math.max(0,blockAt(audio.currentTime)-1)*track.group}
+  find('next').onclick=()=>{audio.currentTime=((blockAt(audio.currentTime)+1)%track.blocks.length)*track.group}
+  return {playNote,load,stop,tick}
+})()
 if ('mediaSession' in navigator) {
   const media = navigator.mediaSession
-  const seek = t => { audio.currentTime = Math.max(0, Math.min(session.duration,t)) }
+  const seek = t => { audio.currentTime = Math.max(0, Math.min(audio.duration || session.duration,t)) }
   const actions = {
-    play: () => audio.play().catch(() => { find('status').textContent = 'Press play in the player to resume.' }),
+    play: () => !find('player').hidden && audio.play().catch(() => { find('status').textContent = 'Press play in the player to resume.' }),
     pause: () => audio.pause(),
     seekto: e => seek(e.seekTime),
     seekbackward: e => seek(audio.currentTime - (e.seekOffset || 12)),
@@ -37,7 +96,7 @@ if ('mediaSession' in navigator) {
   }
   audio.addEventListener('play', () => {
     if ('MediaMetadata' in window) media.metadata = new MediaMetadata({
-      title:'Major & minor', artist:'LearnTone', album:'Chord recognition',
+      title:'Chord listening', artist:'LearnTone', album:'Chord recognition',
       artwork:[{src:new URL('icon-512.png',location.href).href, sizes:'512x512',type:'image/png'}]
     })
     for (const [action,handler] of Object.entries(actions)) {
