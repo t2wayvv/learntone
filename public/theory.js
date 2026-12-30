@@ -46,5 +46,28 @@ globalThis.theory = (() => {
     }
     return cards
   }
-  return {keys,scale,card,deck,ordinal}
+  const goal=3
+  function mastery(stat) {
+    const streaks=stat?.streaks ?? ordinal.map(()=>0)
+    const ready=streaks.filter(n=>n>=goal).length
+    return {streaks,ready,mastered:ready===ordinal.length,perfect:stat?.perfect??0}
+  }
+  function recordRecall(scores,deck,cursor) {
+    const card=deck[cursor]
+    const stat=scores[card.key]??={right:0,count:0}
+    const before=mastery(stat)
+    if(card.choice!==null) {
+      stat.streaks=before.streaks
+      stat.count++
+      if(card.choice===card.answer) {
+        stat.right++
+        stat.streaks[card.index]=Math.min(goal,stat.streaks[card.index]+1)
+      } else stat.streaks[card.index]=0
+    }
+    if(cursor===deck.length-1 && deck.every(c=>c.choice===c.answer)) {
+      stat.perfect=before.perfect+1
+    }
+    return !before.mastered && mastery(stat).mastered
+  }
+  return {keys,scale,card,deck,ordinal,goal,mastery,recordRecall}
 })()

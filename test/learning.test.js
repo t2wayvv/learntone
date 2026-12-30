@@ -111,3 +111,87 @@ test('recall covers every degree once per round and balances mixed directions',(
     } else assert.ok(cards.every(c=>c.inverse===(direction==='number')))
   }
 })
+
+test('older totals stay intact, reveals are neutral and a miss only resets the affected degree',()=>{
+  const scores=L.restore(JSON.stringify({version:1,theory:{C:{count:100,right:90}}})).theory
+  assert.equal(T.mastery(scores.C).ready,0)
+  const deck=T.deck('C','mixed',3)
+  deck.forEach((card,i)=>{
+    card.choice=card.answer
+    T.recordRecall(scores,deck,i)
+  })
+  assert.equal(scores.C.count,121)
+  assert.equal(scores.C.right,111)
+  assert.equal(T.mastery(scores.C).mastered,true)
+  const next=T.deck('C','note',2)
+  next[0].choice=null
+  T.recordRecall(scores,next,0)
+  assert.equal(T.mastery(scores.C).mastered,true)
+  next[1].choice=next[1].options.find(note=>note!==next[1].answer)
+  T.recordRecall(scores,next,1)
+  const saved=L.restore(JSON.stringify({version:1,theory:scores}))
+  const result=T.mastery(saved.theory.C)
+  assert.equal(result.ready,6)
+  assert.equal(result.streaks[next[1].index],0)
+  assert.equal(result.perfect,1)
+})
+
+import '../public/progressions.js'
+const P=globalThis.progressions
+
+test('the 13 progressions preserve Nashville degrees across keys and registers',()=>{
+  assert.equal(P.patterns.length,13)
+  assert.equal(P.names(0,2),'C → Am')
+  assert.equal(P.names(2,7),'Bm → G → D → A')
+  assert.deepEqual(P.triad(0,1,true),[60,64,67])
+  assert.deepEqual(P.triad(0,6,false),[69,72,76])
+  assert.deepEqual(P.triad(0,6,true),[57,60,64])
+  for(let key=0;key<12;key++) {
+    for(const lower of [false,true]) {
+      const notes=[1,2,3,4,5,6,7].map(n=>P.triad(key,n,lower))
+      assert.deepEqual(notes.map(ns=>ns.map(n=>n-ns[0])),[
+        [0,4,7],[0,3,7],[0,3,7],[0,4,7],[0,4,7],[0,3,7],[0,3,6]
+      ])
+      for(const id of [3,4,5]) assert.equal(notes[id][0]<notes[0][0],lower)
+      const sequences=P.patterns.map(ns=>ns.map(n=>notes[n-1][0]%12).join(','))
+      assert.equal(new Set(sequences).size,13)
+    }
+  }
+})
+
+test('higher and lower 1–6 have identical tonic cues and C4, then A4 or A3',()=>{
+  const s=globalThis.listeningSession
+  const track=P.plan({level:1,pKey:0,pPattern:2,pRepeats:2})
+  const pcm=new Int16Array(s.render(track),44)
+  assert.equal(pcm.length,24*s.rate)
+  for(const [index,lower] of [false,true,false,true].entries()) {
+    const offset=index*6*s.rate
+    const clip=pcm.slice(offset,offset+6*s.rate)
+    assert.deepEqual(clip,s.phrase({root:0,quality:2,lower}))
+    assert.ok(clip.slice(s.rate,2*s.rate).every(x=>x===0))
+    assert.deepEqual(clip.slice(0,3.5*s.rate),pcm.slice(0,3.5*s.rate))
+    assert.deepEqual(clip.slice(3.5*s.rate,4.5*s.rate),s.sample(lower?-3:9,1).slice(0,s.rate))
+    assert.ok(clip.slice(5*s.rate).every(x=>x===0))
+  }
+})
+
+test('test schedules cover both registers and offer distinct same-level choices',()=>{
+  for(const level of [1,2,3,4]) {
+    const ids=P.ids(level)
+    for(const length of [5,10,15,20]) {
+      const deck=P.testDeck(level,length)
+      assert.equal(deck.length,length)
+      for(const id of ids) {
+        const variants=deck.filter(q=>q.quality===id)
+        assert.equal(new Set(variants.map(q=>q.lower)).size>= (length>=2*ids.length?2:1),true)
+      }
+      for(const target of deck) {
+        const q=P.question(level,-1,()=>.9,target)
+        assert.deepEqual([...q.options].sort((a,b)=>a-b),ids)
+        assert.equal(q.lower,target.lower)
+        assert.equal(q.quality,target.quality)
+        assert.equal(q.root,10)
+      }
+    }
+  }
+})

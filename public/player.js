@@ -10,10 +10,17 @@ const player = (() => {
   function update() {
     if (!track) return
     const time = audio.currentTime
-    const {root,quality} = track.blocks[blockAt(time)]
-    const repeat = Math.min(track.repeats,1+Math.floor(time%track.group/2.5))
-    find('quality').textContent = learning.roots[root]+' '+learning.qualities[quality].name.toLowerCase()
-    find('notes').textContent = learning.spell(root,quality).join('   ·   ')
+    const block=track.blocks[blockAt(time)]
+    const {root,quality}=block
+    const repeat = Math.min(track.repeats,1+Math.floor(time%track.group/(track.step??2.5)))
+    if(track.level) {
+      const lower=progressions.variation(block,repeat-1).lower
+      find('quality').textContent=progressions.label(quality)
+      find('notes').textContent=learning.roots[root]+' major · '+progressions.names(root,quality)+(lower?' · Lower':' · Higher')
+    } else {
+      find('quality').textContent = learning.roots[root]+' '+learning.qualities[quality].name.toLowerCase()
+      find('notes').textContent = learning.spell(root,quality).join('   ·   ')
+    }
     find('status').textContent = audio.error ? 'Audio unavailable' : audio.ended ? 'Session complete' :
       'Repeat '+repeat+' of '+track.repeats
   }
@@ -26,7 +33,7 @@ const player = (() => {
         const index=blockAt(last)
         const end=Math.min(time,(index+1)*track.group)
         if(end<=last) break
-        player.credit(track.blocks[index].quality,end-last)
+        player.credit(track.blocks[index].quality,end-last,track.level)
         last=end
       }
     }
@@ -52,11 +59,11 @@ const player = (() => {
       url=null
     }
   }
-  function playNote(root,quality) {
+  function playNote(root,quality,lower) {
     stop()
     context ??= new (window.AudioContext || window.webkitAudioContext)()
     const ready=context.resume()
-    const pcm=session.sample(root,quality)
+    const pcm=lower===undefined?session.sample(root,quality):session.phrase({root,quality,lower})
     const buffer=context.createBuffer(1,pcm.length,session.rate)
     const channel=buffer.getChannelData(0)
     for (let i=0;i<pcm.length;i++) channel[i]=pcm[i]/32768
@@ -72,6 +79,11 @@ const player = (() => {
     if(url) URL.revokeObjectURL(url)
     url=URL.createObjectURL(new Blob([session.render(next)],{type:'audio/wav'}))
     track=next
+    find('pathLabel').textContent=track.level?'PROGRESSIONS / LEVEL 0'+track.level:'CHORDS / LEVEL 01'
+    find('editSession').dataset.go=track.level?'progressions':'setup'
+    find('playPractice').textContent=track.level?'Practise this level':'Practise these chords'
+    find('prev').ariaLabel=track.level?'Previous progression':'Previous chord'
+    find('next').ariaLabel=track.level?'Next progression':'Next chord'
     last=offset
     seeking=false
     audio.src=find('save').href=url
@@ -96,7 +108,7 @@ if ('mediaSession' in navigator) {
   }
   audio.addEventListener('play', () => {
     if ('MediaMetadata' in window) media.metadata = new MediaMetadata({
-      title:'Chord listening', artist:'LearnTone', album:'Chord recognition',
+      title:find('pathLabel').textContent, artist:'LearnTone', album:'Ear training',
       artwork:[{src:new URL('icon-512.png',location.href).href, sizes:'512x512',type:'image/png'}]
     })
     for (const [action,handler] of Object.entries(actions)) {

@@ -35,9 +35,9 @@ if [[ -n "$branches" ]]; then
     exit 1
   fi
 fi
-files=(.gitignore README.md ROADMAP.md package.json render.yaml public/{app.js,learning.js,theory.js,piano.jpg,index.html,style.css,player.js,session.js,sw.js,manifest.webmanifest,icon-192.png,icon-512.png} scripts/{publish.sh,server.js,serve.js,tls.js} test/{flow,learning,session,site,phone}.test.js)
+files=(.gitignore README.md ROADMAP.md package.json render.yaml public/{app.js,learning.js,theory.js,progressions.js,piano.jpg,index.html,style.css,player.js,session.js,sw.js,manifest.webmanifest,icon-192.png,icon-512.png} scripts/{publish.sh,server.js,serve.js,tls.js} test/{flow,learning,session,site,phone}.test.js)
 git add -- "${files[@]}"
 if ! git diff --cached --quiet -- "${files[@]}"; then
-  git commit --only -m "Add finite scale recall rounds and clear feedback for incorrect answers" -- "${files[@]}"
+  git commit --only -m "Add progression training with varied octaves and key mastery" -- "${files[@]}"
 fi
 git push -u origin main

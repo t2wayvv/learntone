@@ -46,6 +46,10 @@ globalThis.learning = (() => {
   }
   const empty = () => ({count:0,right:0,replays:0,seconds:0,streak:0,roots:[]})
   function accumulate(stat,row) {
+    if(row.correct && typeof row.lower==='boolean') {
+      stat.registers??=[]
+      if(!stat.registers.includes(row.lower)) stat.registers.push(row.lower)
+    }
     stat.count++
     stat.right += Number(row.correct)
     stat.streak = row.correct ? stat.streak+1 : 0
@@ -55,8 +59,10 @@ globalThis.learning = (() => {
     return stat
   }
   const summary = rows => rows.reduce(accumulate, empty())
+  const progressionStats=()=>({practice:{},tested:{},exposure:{},tests:0,streak:0,reveals:0})
   const fresh = () => ({
-    version:1, settings:{theme:'dark',key:'C',direction:'mixed',rounds:2,root:0,pattern:-1,repeats:4,length:10,loop:false},
+    progressions:progressionStats(),
+    version:1, settings:{theme:'dark',key:'C',direction:'mixed',rounds:2,level:1,pKey:0,pPattern:-1,pRepeats:2,root:0,pattern:-1,repeats:4,length:10,loop:false},
     theory:{},listening:0, exposure:[0,0],practice:[empty(),empty()],tested:[empty(),empty()],
     history:[], tests:0, reveals:0, streak:0, activity:[],last:null, track:null, exercise:null
   })
@@ -68,16 +74,18 @@ globalThis.learning = (() => {
   }
   function record(data, mode, row) {
     if(row.answer===null) {data.reveals++;return}
-    accumulate(data[mode][row.quality],row)
+    accumulate(data[mode][row.quality]??=empty(),row)
     if(mode==='practice') {
       data.streak = row.correct ? data.streak+1 : 0
       data.lastPractice = Date.now()
     }
   }
-  function complete(data,rows,retry) {
-    rows.forEach(row=>record(data,'tested',row))
+  function complete(data,rows,retry,level) {
+    const stats=level?data.progressions:data
+    rows.forEach(row=>record(stats,'tested',row))
+    if(level) stats.tests++
     data.tests++
-    data.history.unshift({date:Date.now(),rows,retry})
+    data.history.unshift({date:Date.now(),rows,retry,level})
     data.history.length = Math.min(100,data.history.length)
     data.exercise=null
   }

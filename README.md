@@ -2,7 +2,7 @@
 
 Listen first. Test second. Master through repetition.
 
-LearnTone is a mobile-first ear training website with an independent Music Theory section. The home screen opens a two-minute listening session by default. Choose Chords to compare major and minor, practise with feedback or take a 5, 10, 15 or 20-question test. Listen lets you select one or both patterns, a fixed or random root and one to eight repetitions. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. Progressions and melodies are planned. See [the checklist](ROADMAP.md).
+LearnTone is a mobile-first ear training website with an independent Music Theory section. The home screen opens a two-minute listening session by default. Choose Chords to compare major and minor, practise with feedback or take a 5, 10, 15 or 20-question test. Listen lets you select one or both patterns, a fixed or random root and one to eight repetitions. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. Progressions includes 13 numbered patterns across four levels. Melodies are planned. See [the checklist](ROADMAP.md).
 
 ## Run on your Mac
 
@@ -51,9 +51,18 @@ If playback stops, note whether the timer froze, restarted or advanced silently.
 - scripts/ contains local development tooling only. The Render Blueprint runs the audio and site checks and publishes only **public**. No runtime server is required. Never publish the project root.
 - npm test verifies rendered pitches, timing, silence, peak bounds, WAV structure, display mapping, certificate generation and static cache resource availability. macOS afinfo independently read a 120-second WAV. The sandbox denied listening sockets and headless Chrome aborted. The user heard the original track after locking their phone and described the sound as robotic. The revised sound needs a listening test. Offline restart, installation, controls and app switching remain unverified.
 
+## Chord progressions
+
+Open Progressions from Home. Choose a level and major key. The Higher and Lower buttons preview the same pattern with different registers. The first chord establishes the key. After a pause, count only the chords in the pattern. With Random selected, previews use C and questions and listening groups choose a random key.
+
+- public/progressions.js stores scale degrees, stacks diatonic thirds and shifts the complete triads on degrees 4 through 7 down an octave for the lower version. For example, in C major, 1–6 plays C4–E4–G4 then either A4–C5–E5 or A3–C4–E4.
+- Listen covers a pattern or an entire level twice, alternating registers for each pattern at 80 BPM. The same renderer supplies both interactive examples and the continuous WAV. Practice reveals the answer and lets you compare the opposite register. Replay and retry preserve the original question.
+- A 10-question test covers every pattern in the level in both registers. Five questions cannot cover every combination. Level mastery requires correct answers in both registers per pattern in addition to the usual test thresholds. Progression results are tracked separately from chord quality results.
+
 ## Learning and progress
 
 - public/theory.js spells notes by key signature. public/app.js handles navigation and recall. Recall runs for two or three shuffled rounds (14 or 21 questions). Both ways checks each degree in both directions. The summary lists missed and revealed degrees. Whole-scale and individual recall scores are kept by key, independently of chord scores.
+- Major key mastery uses three consecutive correct recall answers per degree across sessions, combining both question directions. Missing a degree resets only that degree. Reveals leave streaks unchanged. A separate perfect-session count requires every card answered correctly without reveals. Legacy totals remain visible but have no per-degree history. Progress → Major scales opens any of the 15 keys.
 - Interactive playback uses Web Audio with the same PCM synthesis as offline rendering. Leaving the session stops playback. Locking the phone keeps the page open. The browser controls background support.
 - Local storage key learntone.progress holds version 1 preferences, resumable sessions, exposure time, practice and test statistics, the last 100 test results and six activity entries. Clearing site data removes these. A reveal is ungraded. Resuming a question restarts its timer. Test retries also count toward the level totals.
 - npm test includes a simulated UI walkthrough, all major key signatures, transposition, inversion, generated audio, persistence and score checks. Real-device verification is still needed. Try a random-root comparison, a five-question test with a retry, an F♯ major scale drill, light mode and an offline reload.

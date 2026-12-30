@@ -139,3 +139,11 @@ footer{text-align:center;font-size:12px;margin:38px 0 0}
 .answers button:is(.highlight,.incorrect):disabled{opacity:1;-webkit-text-fill-color:white}
 .verdict{padding:12px 16px;border-radius:10px;margin-top:12px}
 .verdict strong{display:block;font-size:19px}
+.key-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0}
+.key-list button{display:grid;gap:4px;padding:12px 4px}
+.key-list span{font-size:13px;font-weight:500}
+.mastery p{font-size:14px}
+.mastery .scale span:last-child{font-size:12px;font-variant-numeric:tabular-nums}
+.preview .choices{margin-top:12px}
+.preview .choices button,.sequences button{min-height:50px;font-size:16px}
+.answers.sequences{grid-template-columns:repeat(2,minmax(0,1fr))}

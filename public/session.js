@@ -86,11 +86,37 @@ globalThis.listeningSession = (() => {
   }
 
   function sample(key,quality,variant=0,keys=new Map()) {
-    const notes = learning.chord(root + key,quality).map(midi => {
+    return pianoChord(learning.chord(root+key,quality),variant,keys)
+  }
+
+  function pianoChord(pitches,variant,keys) {
+    const notes = pitches.map(midi => {
       if (!keys.has(midi)) keys.set(midi, pianoKey(midi))
       return keys.get(midi)
     })
     return triad(notes,touches[variant % touches.length])
+  }
+
+  function phrase(block,keys=new Map(),clips=new Map()) {
+    const P=progressions
+    const {root,quality,lower}=block
+    const pcm=new Int16Array(P.spacing(quality)*rate)
+    function play(pitches,start,seconds) {
+      const id=pitches.join()
+      if(!clips.has(id)) clips.set(id,pianoChord(pitches,0,keys))
+      const sound=clips.get(id)
+      const length=Math.round(seconds*rate)
+      const offset=Math.round(start*rate)
+      for(let i=0;i<length;i++) {
+        const fade=Math.min(1,(length-i-1)/(.14*rate))
+        pcm[offset+i]=Math.round(sound[i]*fade)
+      }
+    }
+    play(P.triad(root,1,false),0,1)
+    P.patterns[quality].forEach((degree,i)=>{
+      play(P.triad(root,degree,lower),P.cue+i*P.beat,P.beat-.1)
+    })
+    return pcm
   }
 
   function render(track) {
@@ -117,14 +143,19 @@ globalThis.listeningSession = (() => {
     for (const [index,block] of blocks.entries()) {
       const start = index * (track?.group ?? group)
       for (let n = 0; n < (track?.repeats ?? repeats); n++) {
-        const id = [block.root,block.quality,n%4].join()
-        if (!clips.has(id)) clips.set(id,sample(block.root,block.quality,n,keys))
-        const clip = clips.get(id)
-        const offset = (start + n * spacing) * rate
+        let clip
+        if(track?.level) {
+          clip=phrase(progressions.variation(block,n),keys,clips)
+        } else {
+          const id = [block.root,block.quality,n%4].join()
+          if (!clips.has(id)) clips.set(id,sample(block.root,block.quality,n,keys))
+          clip = clips.get(id)
+        }
+        const offset = (start + n * (track?.step ?? spacing)) * rate
         for (let i = 0; i < clip.length; i++) header.setInt16(44 + 2*(offset+i), clip[i], true)
       }
     }
     return buffer
   }
-  return { rate, duration, repeats, group, qualities, position, render, frequency, sample }
+  return { rate, duration, repeats, group, qualities, position, render, frequency, sample, phrase }
 })()

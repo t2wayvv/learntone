@@ -14,7 +14,9 @@
 - [x] Mobile home, navigation, dark/light/system modes and cached offline assets.
 - [x] Music theory · Major scales, individual notes and degrees, complete scale drills and separate progress.
 - [x] 2 · Chords. Major/minor, fixed/random roots, same-root comparisons, listen, practise with reveal and replay, configurable tests and retries. Version local history and test migrations, scoring, timing, answer validity and mastery recommendations.
-- [ ] 3 · Progressions. First four levels (13 patterns), Nashville numbers, major diatonic qualities, tonic cue and clear boundaries. Test transposition, rotations and distractors across all modes.
+- [x] Per-key recall streaks, perfect session counts and a major scale overview.
+- [x] 3 · Progressions. First four levels (13 patterns), Nashville numbers, major diatonic qualities, tonic cue and clear boundaries. Higher and lower registers, transposition, rotation and distractor checks.
+- [ ] Validate progression audio and cues on phone speakers, headphones and the lock screen.
 - [ ] 4 · Melodies. First 15 patterns, equal durations and reference tonic in all modes. Test degree conversion, octave boundaries and contour.
 - [ ] 5 · Session builder. Pattern and level selection, duration, repetitions, order, key subsets, tempo, beats, gaps, progress and continuous playback. Profile short renders first. Evaluate compressed long sessions, spoken clips and export on device.
 - [ ] 6 · Piano sample selection and licensing, accessibility review, offline and update validation. Test iPhone Safari and standalone, Android Chrome, desktop Safari and Chrome.

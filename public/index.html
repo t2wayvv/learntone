@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="learning.js"></script>
 <script defer src="theory.js"></script>
+<script defer src="progressions.js"></script>
 <script defer src="session.js"></script>
 <script defer src="player.js"></script>
 <script defer src="app.js"></script>
@@ -26,7 +27,7 @@
 <main tabindex="-1"></main>
 <section id="player" hidden>
 <div class="cover">
-<small>CHORDS &nbsp; / &nbsp; LEVEL 01</small>
+<small id="pathLabel">CHORDS &nbsp; / &nbsp; LEVEL 01</small>
 <h1 id="quality"></h1>
 <div id="notes"></div>
 </div>
@@ -35,8 +36,8 @@
 <audio controls preload="auto" aria-label="Listen to piano chords"></audio>
 <div class="row"><label><input id="loop" type="checkbox"> Continuous</label><a download="LearnTone.wav" id="save">Save WAV</a></div>
 </div>
-<button data-go="setup" class="secondary wide">Change session</button>
-<button data-start="practice" class="primary wide">Practise these chords</button>
+<button id="editSession" data-go="setup" class="secondary wide">Change session</button>
+<button id="playPractice" data-start="practice" class="primary wide">Practise these chords</button>
 </section>
 <footer><span id="mode"></span> · <span id="offline">Checking offline access…</span></footer>
 </body></html>

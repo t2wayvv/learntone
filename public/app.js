@@ -1,4 +1,5 @@
 const L = learning
+const P = progressions
 const main = document.querySelector('main')
 const storageKey='learntone.progress'
 let data, writable=true, page='home', lastSave=0
@@ -13,9 +14,10 @@ function save() {
   try {localStorage.setItem(storageKey,JSON.stringify(data));lastSave=Date.now()}
   catch {storageError()}
 }
-player.credit=(index,seconds)=>{
+player.credit=(index,seconds,level)=>{
   data.listening+=seconds
-  data.exposure[index]+=seconds
+  const exposure=level?data.progressions.exposure:data.exposure
+  exposure[index]=(exposure[index]||0)+seconds
 }
 player.savePosition=time=>{
   if(page!=='listen' || !data.track) return
@@ -65,8 +67,9 @@ function select(label,key,choices) {
 const rootField=()=>select('Root note','root',[[-1,'Random'],...L.roots.map((name,i)=>[i,name])])
 const lengthField=()=>select('Test length','length',[5,10,15,20].map(n=>[n,n+' questions']))
 function stats() {
-  const total=type=>data[type].reduce((n,s)=>n+s.count,0)
-  const right=data.tested.reduce((n,s)=>n+s.right,0)
+  const all=type=>data[type].concat(Object.values(data.progressions[type]))
+  const total=type=>all(type).reduce((n,s)=>n+s.count,0)
+  const right=all('tested').reduce((n,s)=>n+s.right,0)
   return `<div class="stats">${[[time(data.listening),'Listened'],[total('practice'),'Practised'],[data.tests,'Tests'],[percent(right,total('tested')),'Test accuracy']].map(([value,label])=>
     `<div><b>${value}</b><span>${label}</span></div>`).join('')}</div>`
 }
@@ -90,20 +93,21 @@ function home() {
   const resume=data.last==='exercise' && data.exercise
   const offset=data.track?.offset??0
   const partial=offset>0 && offset<data.track.duration
+  const level=resume?data.exercise.level:partial?data.track.level:null
   const prompt=resume?(data.exercise.mode==='test'?'Resume test':'Resume practice'):partial?'Resume listening':'Start listening'
   const start=resume?'resume':partial?'continue':'pair'
   const duration=10*(2.5*data.settings.repeats+2)
   return `<article class="hero">
-    <small><i></i>${resume||partial?'Continue learning':'Chord recognition'} &nbsp; / &nbsp; Level 01</small>
-    <h1>${!resume && partial && data.track.blocks.every(b=>b.quality===data.track.blocks[0].quality)?nameOf(data.track.blocks[0].quality)+' chords':'Major <em>&amp;</em> minor'}</h1>
+    <small><i></i>${resume||partial?'Continue learning':'Chord recognition'} &nbsp; / &nbsp; Level 0${level||1}</small>
+    <h1>${level?'Progressions':!resume && partial && data.track.blocks.every(b=>b.quality===data.track.blocks[0].quality)?nameOf(data.track.blocks[0].quality)+' chords':'Major <em>&amp;</em> minor'}</h1>
     <p>${resume?'Pick up where you left off.':partial?time(offset)+' of '+time(data.track.duration)+' · Piano':'Hear how one note changes a chord.'}</p>
     <div class="actions"><button class="bright" data-start="${start}">${icon('play')}${prompt}</button>
-    <button class="glass" data-go="chords">Explore level</button></div>
+    <button class="glass" data-go="${level?'progressions':'chords'}">Explore level</button></div>
     </article>
     <h2>Learning paths</h2>
     <div class="paths">${['Chords','Progressions','Melodies'].map((name,i)=>
-    `<button class="tile t${i}" ${i?'disabled':'data-go="chords"'}>${print(i)}<small>0${i+1}</small><b>${name}</b>
-    <span>${i?'Coming soon':'Level 1 · 2 patterns'}</span>${i?'':icon('arrow')}</button>`).join('')}</div>
+    `<button class="tile t${i}" ${i===2?'disabled':i?'data-go="progressions"':'data-go="chords"'}>${print(i)}<small>0${i+1}</small><b>${name}</b>
+    <span>${i===2?'Coming soon':i?'4 levels · 13 patterns':'Level 1 · 2 patterns'}</span>${i===2?'':icon('arrow')}</button>`).join('')}</div>
     <button class="strip" data-go="setup">${icon('setup')}<span><b>Hands-free listening</b><span>${time(duration)} · ${rootLabel()} · Customise session</span></span>${icon('arrow')}</button>
     <button class="strip" data-go="theory">${icon('theory')}<span><b>Music theory</b><span>Major scales · Notes &amp; degrees</span></span>${icon('arrow')}</button>
     <div class="row"><h2>Your progress</h2><button class="link" data-go="progress">View all</button></div>${stats()}${recent()}`
@@ -111,15 +115,57 @@ function home() {
 function chords() {
   return title('Chords')+`<p>Level 1 · Major &amp; minor · ${L.mastered(data.tested)?'Mastered':'Open level'}</p>
     <div class="panel">${rootField()}${lengthField()}</div>
-    ${data.exercise?'<button class="wide primary" data-start="resume">Resume '+(data.exercise.mode==='test'?'test':'practice')+'</button>':''}
+    ${data.exercise && !data.exercise.level?'<button class="wide primary" data-start="resume">Resume '+(data.exercise.mode==='test'?'test':'practice')+'</button>':''}
     ${[['setup','Listen','Learn both sounds at your own pace.'],['practice','Practise','Guess, reveal and compare.'],['test','Test','Check your recognition without hints.']].map(([id,name,desc])=>
       `<button class="strip" ${id==='setup'?'data-go="setup"':'data-start="'+id+'"'}>${icon(id)}<span><b>${name}</b><span>${desc}</span></span>${icon('arrow')}</button>`).join('')}
     <h2>Meet the chords</h2><p>The middle note moves down one semitone from major to minor. Compare them on the same root.</p>
     <div class="choices">${[0,1].map(i=>`<button class="secondary" data-demo="${i}">${icon('play')}${nameOf(i)}</button>`).join('')}</div>
     <p id="demo"></p>`
 }
+function progressionPage() {
+  const {level,pKey}=data.settings
+  const ids=P.ids(level)
+  const key=pKey<0?0:pKey
+  const stats=data.progressions
+  const mastery=ids.every(id=>stats.tested[id]?.registers?.length===2) && L.mastered(ids.map(id=>stats.tested[id]))
+  return title('Progressions')+`
+    <p>First hear the home chord, then a pause. Identify only the chords after the pause. The numbers stay the same when a chord moves up or down an octave.</p>
+    <div class="panel">
+      ${select('Level','level',P.levels.map((_,i)=>[i+1,'Level '+(i+1)]))}
+      ${select('Major key','pKey',[[-1,'Random'],...L.roots.map((name,i)=>[i,name])])}
+      ${lengthField()}
+    </div>
+    <div class="choices"><button class="secondary" data-start="practice">Practise</button><button class="secondary" data-start="test">Test</button></div>
+    ${data.exercise?.level?'<button class="wide primary" data-start="resume">Resume level '+data.exercise.level+' '+(data.exercise.mode==='test'?'test':'practice')+'</button>':''}
+    <h2>Level ${level}${mastery?' · Mastered':''}</h2>
+    <p>${pKey<0?'Preview in C major. Sessions use random keys.':'Preview in '+L.roots[key]+' major.'} Compare the same progression in two registers.</p>
+    ${ids.map(id=>{
+      const score=stats.tested[id]
+      return `<div class="panel preview">
+        <h3>${P.label(id)} · ${P.names(key,id)}</h3>
+        <div class="choices">${['Higher','Lower'].map((label,i)=>`<button class="secondary" data-preview="${id}" data-low="${i}">${icon('play')}${label}</button>`).join('')}</div>
+        ${score?`<p>Tests · ${score.right} / ${score.count} correct</p>`:''}
+      </div>`
+    }).join('')}
+    <h2>Listen</h2>
+    <div class="panel">
+      ${select('Pattern','pPattern',[[-1,'Entire level'],...ids.map(id=>[id,P.label(id)])])}
+      ${select('Repeats per group','pRepeats',[1,2,3,4].map(n=>[n,n]))}
+      <p>Two passes · Both registers · 80 BPM</p>
+      <button class="wide primary" data-start="sequence">${icon('play')}Listen</button>
+    </div>`
+}
+function progressionFeedback(q,row) {
+  const options=row.answer===null?q.options:[...new Set([q.quality,row.answer])]
+  return `${row.answer===null?'<p>Answer revealed</p>':verdict(row.correct,row.correct?'':'You chose '+P.label(row.answer)+'.')}
+    <h2>${P.label(q.quality)} · ${L.roots[q.root]} major</h2>
+    <p>${P.names(q.root,q.quality)} · ${q.lower?'Lower':'Higher'} register</p>
+    <div class="answers sequences">${options.map(id=>`<button data-compare="${id}" class="secondary">${icon('play')}${P.label(id)}</button>`).join('')}</div>
+    <button class="secondary wide" id="opposite">${icon('play')}Hear ${P.label(q.quality)} ${q.lower?'higher':'lower'}</button>
+    <button class="primary wide" id="advance">Next progression</button>`
+}
 function setup() {
-  return title('Listening session','chords','Chords')+`<p>Ten groups of piano chords. When you select both, each pair shares a root.</p>
+  return title('Listening session','chords','Chords')+`<button class="strip" data-go="progressions">${icon('setup')}Listen to progressions ${icon('arrow')}</button><p>Ten groups of piano chords. When you select both, each pair shares a root.</p>
   <div class="panel">${select('Patterns','pattern',[[-1,'Major & minor'],[0,'Major'],[1,'Minor']])}
   ${rootField()}${select('Repetitions','repeats',Array.from({length:8},(_,i)=>[i+1,i+1]))}</div>
   <button class="primary wide" data-start="listen">${icon('play')}Start listening · ${time(10*(data.settings.repeats*2.5+2))}</button>
@@ -134,9 +180,18 @@ function progress() {
       return `<h3>${nameOf(i)}</h3><div class="row">Listened <span>${time(data.exposure[i])}</span></div>
       <div class="row">Practice <span>${score(data.practice[i])}</span></div><div class="row">Tests <span>${score(data.tested[i])}</span></div>`
     }).join('')}</div><p>Practice streak · ${data.streak} correct in a row</p>
+    <h2>Progressions</h2>
+    <p>${data.progressions.tests} tests completed</p>
+    ${P.patterns.map((_,i)=>{
+      const {practice,tested,exposure}=data.progressions
+      const mark=s=>s?s.right+'/'+s.count:'—'
+      return practice[i]||tested[i]||exposure[i]?`<div class="record"><b>${P.label(i)}</b> · ${time(exposure[i]||0)}<p>Practice ${mark(practice[i])} · Tests ${mark(tested[i])}</p></div>`:''
+    }).join('')}
+    <button class="secondary wide" data-go="progressions">Explore progressions</button>
+    ${keyOverview()}
     ${data.history.length?'<h2>Test history</h2>'+data.history.map((h,i)=>{
       const s=L.summary(h.rows)
-      return `<button class="record row" data-result="${i}">${when(h.date)} · ${h.retry?'Retry':'Test'}<span>${s.right}/${s.count} · ${percent(s.right,s.count)}</span></button>`
+      return `<button class="record row" data-result="${i}">${when(h.date)} · ${h.level?'Progressions '+h.level+' · ':''}${h.retry?'Retry':'Test'}<span>${s.right}/${s.count} · ${percent(s.right,s.count)}</span></button>`
     }).join(''):''}${recent()}`
 }
 function settings() {
@@ -148,6 +203,24 @@ function settings() {
 function scaleTable(key,active=-1) {
   return `<div class="scale">${theory.scale(key).map((note,i)=>`<div class="${i===active?'highlight':''}"><span>${i+1}</span><b>${note}</b></div>`).join('')}</div>`
 }
+function keyOverview() {
+  const keys=theory.keys.map(key=>({key,...theory.mastery(data.theory[key])}))
+  return `<h2>Major scales</h2><p>${keys.filter(k=>k.mastered).length} of ${keys.length} keys mastered</p>
+  <div class="key-list">${keys.map(({key,mastered,ready})=>
+    `<button data-key="${key}" class="secondary ${mastered?'highlight':''}">${key} major
+    <span>${mastered?'✓ Mastered':ready+' / 7 degrees'}</span></button>`).join('')}</div>`
+}
+function masteryPanel(key) {
+  const {streaks,ready,mastered,perfect}=theory.mastery(data.theory[key])
+  const notes=theory.scale(key)
+  return `<section class="mastery">
+    ${mastered?`<div class="verdict highlight"><strong>✓ ${key} major mastered</strong>You got every degree right three times in a row.</div>`:
+      `<h3>${ready} of 7 degrees mastered</h3><p>Get each degree right three times in a row. A miss resets only that degree. Reveals leave streaks unchanged.</p>`}
+    <div class="scale">${notes.map((note,i)=>`<div class="${streaks[i]>=theory.goal?'highlight':''}">
+      <span>${i+1}</span><b>${note}</b><span>${streaks[i]}/${theory.goal}</span></div>`).join('')}</div>
+    ${perfect?`<p>You got every question right in ${perfect} ${key} major ${perfect===1?'session':'sessions'}.</p>`:''}
+  </section>`
+}
 let card, sequence, deck, cursor
 function theoryPage() {
   const key=data.settings.key
@@ -156,7 +229,7 @@ function theoryPage() {
     <div class="panel">${select('Major scale','key',theory.keys.map(k=>[k,k+' major']))}
     ${select('Recall','direction',[['note','Find the note'],['number','Find the degree'],['mixed','Both ways']])}
     ${select('Each note','rounds',[[2,'Twice'],[3,'Three times']])}</div>
-    <h2>${key} major</h2>${scaleTable(key)}
+    <h2>${key} major</h2>${masteryPanel(key)}
     <p>Count from ${key} as 1. The 3rd is ${theory.scale(key)[2]} and the 5th is ${theory.scale(key)[4]}.</p>
     <button class="primary wide" id="drill">Practise recall · ${7*data.settings.rounds} questions</button>
     <button class="secondary wide" id="buildScale">Build the whole scale</button>
@@ -201,7 +274,7 @@ function recap() {
   return title('Session complete','theory','Music theory')+`
     <div class="panel"><h2>${card.key} major · ${deck.length} questions</h2>
     <p>${attempts?right+' of '+attempts+' attempts correct':'All answers revealed'} · ${revealed} revealed</p>
-    ${scaleTable(card.key)}
+    ${masteryPanel(card.key)}
     <p>${review.length?'Review these degrees<br>'+review.join(' &nbsp; / &nbsp; '):'You recognised every degree in every round.'}</p></div>
     <button class="wide primary" id="drill">Practise again</button>
     <button class="wide secondary" data-go="theory">Back to music theory</button>`
@@ -225,6 +298,7 @@ function recall() {
   ${done?`${card.choice===null?'<p role="status">Answer revealed</p>':
     verdict(card.choice===card.answer,card.choice===card.answer?'':`You chose <b>${card.choice}</b>. The correct answer is <b>${card.answer}</b>.`)}
   <p>The ${theory.ordinal[card.index]} of ${card.key} major is ${notes[card.index]}.</p>
+  ${card.earnedMastery?`<div role="status" class="verdict highlight"><strong>✓ ${card.key} major mastered</strong>Three correct answers in a row for every degree.</div>`:''}
   ${scaleTable(card.key,card.index)}<button class="wide primary" id="nextCard">${cursor===deck.length-1?'View results':'Next card'}</button>`:'<button class="wide link" id="showCard">Reveal answer</button>'}`
 }
 
@@ -235,37 +309,41 @@ function exercise() {
   const test=ex.mode==='test'
   const row=ex.feedback
   const index=ex.rows.length+1
-  const feedback=row?`<h2 role="status">${row.answer===null?'Answer revealed':row.correct?'Correct!':'It was '+nameOf(row.quality).toLowerCase()}</h2>
+  const label=ex.level?P.label:nameOf
+  const subject=ex.level?'progression':'chord'
+  const feedback=ex.level && row?progressionFeedback(q,row):row?`<h2 role="status">${row.answer===null?'Answer revealed':row.correct?'Correct!':'It was '+nameOf(row.quality).toLowerCase()}</h2>
     <p>${L.roots[q.root]} ${nameOf(q.quality).toLowerCase()} · ${L.spell(q.root,q.quality).join(' · ')}<br>The third is ${q.quality?'three':'four'} semitones above the root.</p>
     <div class="choices">${[q.quality,1-q.quality].map(i=>`<button class="secondary" data-compare="${i}">${icon('play')}${nameOf(i)}</button>`).join('')}</div>
     <button class="primary wide" id="advance">Next chord</button>`:''
-  return `<button class="back" data-go="chords">${icon('back')}Chords</button>
-    <div class="row"><small>${test?'Test':'Practise'} · Level 01</small><span>${test?index+' / '+ex.length:rootLabel(ex.root)}</span></div>
+  return `<button class="back" data-go="${ex.level?'progressions':'chords'}">${icon('back')}${ex.level?'Progressions':'Chords'}</button>
+    <div class="row"><small>${test?'Test':'Practise'} · Level 0${ex.level||1}</small><span>${test?index+' / '+ex.length:ex.level?'Listen after the pause':rootLabel(ex.root)}</span></div>
     ${test?`<progress value="${index-1}" max="${ex.length}"></progress>`:''}
-    <div class="focus"><h1>Which chord?</h1>
-    <button class="sound" id="replay" aria-label="Replay chord">${icon('practice')}</button>
-    <p>Replay chord</p></div>
-    ${row?feedback:`<div class="choices">${q.options.map(i=>`<button data-answer="${i}" class="secondary">${nameOf(i)}</button>`).join('')}</div>
+    <div class="focus"><h1>Which ${subject}?</h1>
+    <button class="sound" id="replay" aria-label="Replay ${subject}">${icon('practice')}</button>
+    <p>Replay ${subject}</p></div>
+    ${row?feedback:`<div class="${ex.level?'answers sequences':'choices'}">${q.options.map(i=>`<button data-answer="${i}" class="secondary">${label(i)}</button>`).join('')}</div>
     ${test?'':'<button class="link wide" id="reveal">Reveal answer</button>'}`}`
 }
 function results() {
   const h=data.history[resultIndex]
   const s=L.summary(h.rows)
-  const previous=data.history.slice(resultIndex+1).find(t=>t.retry===h.retry && t.rows.length===s.count)
+  const label=h.level?P.label:nameOf
+  const previous=data.history.slice(resultIndex+1).find(t=>t.level===h.level && t.retry===h.retry && t.rows.length===s.count)
   const miss=s.count-s.right
-  const byQuality=L.qualities.map((q,i)=>L.summary(h.rows.filter(r=>r.quality===i)))
+  const ids=h.level?P.ids(h.level):[0,1]
+  const byQuality=ids.map(i=>L.summary(h.rows.filter(r=>r.quality===i)))
   const weak=byQuality[0].count-byQuality[0].right>byQuality[1].count-byQuality[1].right?0:1
   return title('Test results','progress','Progress')+`<div class="panel">
   <h1>${percent(s.right,s.count)}</h1><p>${s.right} correct · ${miss} incorrect<br>${(s.seconds/s.count).toFixed(1)}s average response · ${s.replays} replays</p>
-  ${byQuality.map((r,i)=>`<div class="row">${nameOf(i)} <span>${r.right} / ${r.count}</span></div>`).join('')}
+  ${byQuality.map((r,i)=>`<div class="row">${label(ids[i])} <span>${r.right} / ${r.count}</span></div>`).join('')}
   <p>${previous?'Previous score · '+percent(L.summary(previous.rows).right,s.count):'First attempt at this length'}</p></div>
-  <p>${miss?'Listen for the third in '+nameOf(weak).toLowerCase()+' chords, then retry your misses.':'Try random roots to recognise these chords in different positions.'}</p>
+  <p>${h.level?(miss?'Compare the missed patterns in both registers.':'Try another key or level.') :miss?'Listen for the third in '+nameOf(weak).toLowerCase()+' chords, then retry your misses.':'Try random roots to recognise these chords in different positions.'}</p>
   ${miss?'<button class="primary wide" id="retry">Retry incorrect ('+miss+')</button>':''}
-  <button class="secondary wide" data-go="chords">Back to chords</button>
-  <h2>Answer review</h2>${h.rows.map((r,i)=>`<div class="row record">${i+1}. ${L.roots[r.root]} ${nameOf(r.quality)} <span>${r.correct?'Correct':'Chose '+nameOf(r.answer)} · ${r.seconds.toFixed(1)}s</span></div>`).join('')}`
+  <button class="secondary wide" data-go="${h.level?'progressions':'chords'}">Back to ${h.level?'progressions':'chords'}</button>
+  <h2>Answer review</h2>${h.rows.map((r,i)=>`<div class="row record">${i+1}. ${L.roots[r.root]} ${label(r.quality)} <span>${r.correct?'Correct':'Chose '+label(r.answer)} · ${r.seconds.toFixed(1)}s</span></div>`).join('')}`
 }
-const pages={home,chords,setup,settings,progress,exercise,results,theory:theoryPage,recall,buildScale,
-  listen:()=>'<button class="back" data-go="setup">'+icon('back')+'Listening session</button>'}
+const pages={home,chords,progressions:progressionPage,setup,settings,progress,exercise,results,theory:theoryPage,recall,buildScale,
+  listen:()=>'<button class="back" data-go="'+(data.track.level?'progressions':'setup')+'">'+icon('back')+'Listening session</button>'}
 function paint() {
   document.documentElement.dataset.theme=data.settings.theme
   navigation()
@@ -287,25 +365,31 @@ function go(next) {
   window.scrollTo(0,0)
 }
 function warn() {find('warning').textContent='Playback paused. Tap play or replay to try again.'}
-function note(root,quality) {
+function note(root,quality,lower) {
   if(writable) find('warning').textContent=''
-  try {player.playNote(root,quality).catch(warn)} catch {warn()}
+  try {player.playNote(root,quality,lower).catch(warn)} catch {warn()}
 }
 function replay() {
   const q=data.exercise.q
   if(!data.exercise.feedback) q.plays++
-  note(q.root,q.quality)
+  note(q.root,q.quality,q.lower)
   save()
 }
 function nextQuestion() {
   const ex=data.exercise
   ex.feedback=null
-  ex.q=L.question(ex.root,Math.random,ex.retry?.[ex.rows.length])
+  const retry=ex.retry?.[ex.rows.length] ?? ex.schedule?.[ex.rows.length]
+  ex.q=ex.level?P.question(ex.level,ex.root,Math.random,retry):L.question(ex.root,Math.random,retry)
   go('exercise')
   started=performance.now()
   replay()
 }
-function start(mode,retry) {
+function start(mode,retry,level) {
+  if(mode==='sequence') {
+    data.track={...P.plan(data.settings),offset:0}
+    activity('Listening · Progressions')
+    mode='continue'
+  }
   if(['listen','continue','pair'].includes(mode)) {
     if(mode!=='continue') {
       data.track={...L.plan(mode==='pair'?{...data.settings,pattern:-1}:data.settings),offset:0}
@@ -324,8 +408,11 @@ function start(mode,retry) {
     started=performance.now()
     replay()
   } else {
-    data.exercise={mode,retry,root:data.settings.root,length:retry?.length||data.settings.length,rows:[]}
-    activity(mode==='test'?'Test started':'Practice · Chords')
+    if(!retry) level=page==='progressions'?data.settings.level:page==='listen'?data.track.level:undefined
+    const root=level?(page==='listen'?data.track.key:data.settings.pKey):data.settings.root
+    data.exercise={mode,retry,root,level,length:retry?.length||data.settings.length,rows:[]}
+    if(level && mode==='test' && !retry) data.exercise.schedule=P.testDeck(level,data.exercise.length)
+    activity((mode==='test'?'Test':'Practice')+' · '+(level?'Progressions':'Chords'))
     nextQuestion()
   }
 }
@@ -333,16 +420,17 @@ function answer(value) {
   const ex=data.exercise
   if(ex.feedback) return
   const row=L.assess(ex.q,value,(performance.now()-started)/1000)
+  if(ex.level) row.lower=ex.q.lower
   player.stop()
   if(ex.mode==='practice') {
-    L.record(data,'practice',row)
+    L.record(ex.level?data.progressions:data,'practice',row)
     ex.feedback=row
     paint()
     find('advance').focus({preventScroll:true})
   } else {
     ex.rows.push(row)
     if(ex.rows.length<ex.length) return nextQuestion()
-    L.complete(data,ex.rows,!!ex.retry)
+    L.complete(data,ex.rows,!!ex.retry,ex.level)
     activity('Test · '+L.summary(ex.rows).right+'/'+ex.rows.length)
     resultIndex=0
     data.last=null
@@ -359,6 +447,7 @@ document.addEventListener('change',event=>{
   const key=field.dataset.setting
   if(!key) return
   data.settings[key]=typeof data.settings[key]==='number'?Number(field.value):field.value
+  if(key==='level') data.settings.pPattern=-1
   if(key==='root') demoRoot=data.settings.root<0?Math.floor(Math.random()*12):data.settings.root
   paint()
   main.querySelector('[data-setting="'+key+'"]').focus()
@@ -367,10 +456,15 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button')
   if(!button || button.disabled) return
   const d=button.dataset
+  if(d.key) {
+    data.settings.key=d.key
+    return go('theory')
+  }
   if(d.go) return go(d.go)
   if(d.start) return start(d.start)
   if(d.answer!==undefined) return answer(Number(d.answer))
-  if(d.compare!==undefined) return note(data.exercise.q.root,Number(d.compare))
+  if(d.compare!==undefined) return note(data.exercise.q.root,Number(d.compare),data.exercise.q.lower)
+  if(d.preview!==undefined) return note(Math.max(0,data.settings.pKey),Number(d.preview),d.low==='1')
   if(d.demo!==undefined) {
     note(demoRoot,Number(d.demo))
     find('demo').textContent=L.spell(demoRoot,Number(d.demo)).join(' · ')
@@ -381,11 +475,8 @@ document.addEventListener('click',event=>{
   if(d.choice!==undefined || button.id==='showCard') {
     if(card.choice!==undefined) return
     card.choice=d.choice===undefined?null:card.options[Number(d.choice)]
-    if(card.choice!==null) {
-      const stat=data.theory[card.key]??={right:0,count:0}
-      stat.count++
-      if(card.choice===card.answer) stat.right++
-    }
+    card.earnedMastery=theory.recordRecall(data.theory,deck,cursor)
+    if(card.earnedMastery) activity(card.key+' major mastered')
     return paint()
   }
   switch(button.id) {
@@ -407,10 +498,14 @@ document.addEventListener('click',event=>{
       cursor++
       if(cursor<deck.length) card=deck[cursor]
       return go('recall')
+    case 'opposite': {
+      const {root,quality,lower}=data.exercise.q
+      return note(root,quality,!lower)
+    }
     case 'replay':return replay()
     case 'reveal':return answer(null)
     case 'advance':return nextQuestion()
-    case 'retry':return start('test',data.history[resultIndex].rows.filter(r=>!r.correct))
+    case 'retry':return start('test',data.history[resultIndex].rows.filter(r=>!r.correct),data.history[resultIndex].level)
     case 'reset':
       if(confirm('Clear all listening, practice, test and theory progress on this device?')) {
         const settings=data.settings
