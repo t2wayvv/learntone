@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: learntone
+    runtime: static
+    branch: main
+    buildCommand: node --test test/session.test.js test/site.test.js
+    staticPublishPath: ./public
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache

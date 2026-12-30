@@ -1,0 +1,11 @@
+{
+  "name": "learntone",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/server.js",
+    "phone": "node scripts/server.js --phone",
+    "test": "node --test"
+  },
+  "engines": {"node": ">=20"}
+}

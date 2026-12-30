@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>LearnTone · Major &amp; minor</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="session.js"></script>
+<script defer src="player.js"></script>
+</head>
+<body>
+<header><strong><i aria-hidden="true"></i>LearnTone</strong><span id="mode">Browser</span></header>
+<main>
+<section>
+<div class="art">
+<svg viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true" id="waves"></svg>
+<small>01 &nbsp; / &nbsp; CHORDS</small>
+<h1>Major <em>&amp;</em> minor</h1>
+</div>
+<div class="controls">
+<div class="row"><h2 id="quality">C major</h2><span id="notes">C · E · G</span></div>
+<p id="status" role="status">Preparing audio…</p>
+<audio controls preload="auto" aria-label="Two minutes of alternating major and minor chords"></audio>
+</div>
+</section>
+<h3>Try listening hands-free</h3>
+<p>Press play, then lock your phone for 45 seconds. Unlock it and switch to another app for 45 seconds. Listen for a change every 12 seconds.</p>
+<div class="row"><a download="LearnTone.wav" id="save">Save WAV</a><span id="offline">Checking offline access…</span></div>
+</main>
+</body></html>
