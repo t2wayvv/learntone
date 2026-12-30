@@ -53,7 +53,7 @@ If playback stops, note whether the timer froze, restarted or advanced silently.
 
 ## Learning and progress
 
-- public/theory.js spells notes by key signature. public/app.js handles navigation and recall. Whole-scale and individual recall scores are kept by key, independently of chord scores.
+- public/theory.js spells notes by key signature. public/app.js handles navigation and recall. Recall runs for two or three shuffled rounds (14 or 21 questions). Both ways checks each degree in both directions. The summary lists missed and revealed degrees. Whole-scale and individual recall scores are kept by key, independently of chord scores.
 - Interactive playback uses Web Audio with the same PCM synthesis as offline rendering. Leaving the session stops playback. Locking the phone keeps the page open. The browser controls background support.
 - Local storage key learntone.progress holds version 1 preferences, resumable sessions, exposure time, practice and test statistics, the last 100 test results and six activity entries. Clearing site data removes these. A reveal is ungraded. Resuming a question restarts its timer. Test retries also count toward the level totals.
 - npm test includes a simulated UI walkthrough, all major key signatures, transposition, inversion, generated audio, persistence and score checks. Real-device verification is still needed. Try a random-root comparison, a five-question test with a retry, an F♯ major scale drill, light mode and an offline reload.

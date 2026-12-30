@@ -86,3 +86,46 @@ test('navigation, listening, practice with comparison, test, retry and theory dr
   assert.equal(run('data.theory["F♯"].scalesRight'),1)
   assert.equal(run('data.tests'),2)
 })
+
+test('theory stops at the selected length and separates reveals from attempts',()=>{
+  const {click,change,screen,run}=app()
+  click({go:'theory'})
+  for(const rounds of [2,3]) {
+    if(rounds===3) change('rounds','3')
+    click({},'drill')
+    for(let i=0;i<rounds*7;i++) {
+      assert.ok(screen().includes('Question '+(i+1)+' of '+rounds*7))
+      if(i===0) click({},'showCard')
+      else click({choice:run('card.options.indexOf(card.answer)')})
+      if(i===rounds*7-1) assert.match(screen(),/View results/)
+      click({},'nextCard')
+    }
+    assert.match(screen(),/Session complete/)
+    assert.ok(screen().includes((rounds*7-1)+' of '+(rounds*7-1)+' attempts correct · 1 revealed'))
+    assert.doesNotMatch(screen(),/Next card/)
+    click({go:'theory'})
+  }
+})
+
+test('theory marks both choices, distinguishes reveals and explains scale errors',()=>{
+  const {click,screen,run}=app()
+  click({go:'theory'})
+  click({},'drill')
+  assert.doesNotMatch(screen(),/✕|✓/)
+  const wrong=run('card.options.findIndex(x=>x!==card.answer)')
+  click({choice:wrong})
+  assert.match(screen(),/✕ Incorrect/)
+  assert.ok(screen().includes('✕ '+run('card.choice')))
+  assert.ok(screen().includes('✓ '+run('card.answer')))
+  click({},'nextCard')
+  click({},'showCard')
+  assert.doesNotMatch(screen(),/✕ Incorrect/)
+  assert.match(screen(),/Answer revealed/)
+  click({go:'theory'})
+  click({},'buildScale')
+  for(const note of ['C','D','E','F♯','G','A','B']) {
+    click({pick:run('sequence.options.indexOf("'+note+'")')})
+  }
+  assert.match(screen(),/4 ✕/)
+  assert.match(screen(),/4th degree · You chose F♯. Correct answer: F\./)
+})

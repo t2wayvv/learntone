@@ -13,9 +13,8 @@ globalThis.theory = (() => {
       return letter+(modified.includes(letter)?index<8?'♯':'♭':'')
     })
   }
-  function card(key,direction,random=Math.random) {
+  function card(key,direction,random=Math.random,index=Math.floor(random()*7)) {
     const notes=scale(key)
-    const index=Math.floor(random()*7)
     const inverse=direction==='number' || (direction==='mixed' && random()<.5)
     const prompt=inverse?'Which degree is '+notes[index]+'?':'What’s the '+ordinal[index]+'?'
     const options=inverse?[...ordinal]:[...notes]
@@ -25,5 +24,27 @@ globalThis.theory = (() => {
     }
     return {key,prompt,options,index,answer:inverse?ordinal[index]:notes[index],inverse}
   }
-  return {keys,scale,card,ordinal}
+  function deck(key,direction,rounds,random=Math.random) {
+    const cards=[]
+    const firstDirections=ordinal.map(()=>random()<.5?'note':'number')
+    for(let round=0;round<rounds;round++) {
+      const order=ordinal.map((_,i)=>i)
+      for(let i=order.length-1;i>0;i--) {
+        const j=Math.floor(random()*(i+1))
+        ;[order[i],order[j]]=[order[j],order[i]]
+      }
+      if(cards.length && cards[cards.length-1].index===order[0]) {
+        [order[0],order[1]]=[order[1],order[0]]
+      }
+      for(const index of order) {
+        // Ask both ways for every note before the optional third pass.
+        let mode=direction
+        if(direction==='mixed' && round===0) mode=firstDirections[index]
+        if(direction==='mixed' && round===1) mode=firstDirections[index]==='note'?'number':'note'
+        cards.push(card(key,mode,random,index))
+      }
+    }
+    return cards
+  }
+  return {keys,scale,card,deck,ordinal}
 })()

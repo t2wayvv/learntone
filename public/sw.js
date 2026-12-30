@@ -1,4 +1,4 @@
-const cacheName = 'learntone-3'
+const cacheName = 'learntone-5'
 const files = ['./','./index.html','./style.css','./player.js','./session.js','./learning.js','./theory.js','./app.js','./piano.jpg',
   './manifest.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install', event => {

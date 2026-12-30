@@ -95,3 +95,19 @@ test('passive and interactive PCM agree across all roots and both qualities',()=
     assert.equal(samples.at(-1),0)
   }
 })
+
+test('recall covers every degree once per round and balances mixed directions',()=>{
+  for(const direction of ['mixed','note','number']) for(const rounds of [2,3]) {
+    const cards=T.deck('B♭',direction,rounds)
+    assert.equal(cards.length,7*rounds)
+    for(let i=0;i<cards.length;i+=7) {
+      assert.equal(new Set(cards.slice(i,i+7).map(c=>c.index)).size,7)
+      if(i) assert.notEqual(cards[i].index,cards[i-1].index)
+    }
+    if(direction==='mixed') {
+      for(const c of cards.slice(0,7)) {
+        assert.notEqual(c.inverse,cards.slice(7,14).find(next=>next.index===c.index).inverse)
+      }
+    } else assert.ok(cards.every(c=>c.inverse===(direction==='number')))
+  }
+})

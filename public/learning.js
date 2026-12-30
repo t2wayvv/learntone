@@ -56,7 +56,7 @@ globalThis.learning = (() => {
   }
   const summary = rows => rows.reduce(accumulate, empty())
   const fresh = () => ({
-    version:1, settings:{theme:'dark',key:'C',direction:'mixed',root:0,pattern:-1,repeats:4,length:10,loop:false},
+    version:1, settings:{theme:'dark',key:'C',direction:'mixed',rounds:2,root:0,pattern:-1,repeats:4,length:10,loop:false},
     theory:{},listening:0, exposure:[0,0],practice:[empty(),empty()],tested:[empty(),empty()],
     history:[], tests:0, reveals:0, streak:0, activity:[],last:null, track:null, exercise:null
   })

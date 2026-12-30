@@ -134,4 +134,8 @@ footer{text-align:center;font-size:12px;margin:38px 0 0}
   .row{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
-.answers button:disabled:not(.highlight){opacity:.55}
+.answers button:disabled:not(.highlight):not(.incorrect){opacity:.55}
+.incorrect{background:#a41532;color:white}
+.answers button:is(.highlight,.incorrect):disabled{opacity:1;-webkit-text-fill-color:white}
+.verdict{padding:12px 16px;border-radius:10px;margin-top:12px}
+.verdict strong{display:block;font-size:19px}

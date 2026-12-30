@@ -148,29 +148,35 @@ function settings() {
 function scaleTable(key,active=-1) {
   return `<div class="scale">${theory.scale(key).map((note,i)=>`<div class="${i===active?'highlight':''}"><span>${i+1}</span><b>${note}</b></div>`).join('')}</div>`
 }
-let card, sequence
+let card, sequence, deck, cursor
 function theoryPage() {
   const key=data.settings.key
   const score=data.theory[key] || {right:0,count:0}
   return title('Music theory')+`<p>Major scales · Learn the notes and their numbers without audio.</p>
     <div class="panel">${select('Major scale','key',theory.keys.map(k=>[k,k+' major']))}
-    ${select('Recall','direction',[['note','Find the note'],['number','Find the degree'],['mixed','Both ways']])}</div>
+    ${select('Recall','direction',[['note','Find the note'],['number','Find the degree'],['mixed','Both ways']])}
+    ${select('Each note','rounds',[[2,'Twice'],[3,'Three times']])}</div>
     <h2>${key} major</h2>${scaleTable(key)}
     <p>Count from ${key} as 1. The 3rd is ${theory.scale(key)[2]} and the 5th is ${theory.scale(key)[4]}.</p>
-    <button class="primary wide" id="drill">Practise recall</button>
+    <button class="primary wide" id="drill">Practise recall · ${7*data.settings.rounds} questions</button>
     <button class="secondary wide" id="buildScale">Build the whole scale</button>
     <p>Recall · ${score.right} correct out of ${score.count} attempts<br>Whole scales · ${score.scalesRight||0} correct out of ${score.scales||0}</p>`
+}
+function verdict(correct,detail) {
+  return `<div role="status" class="verdict ${correct?'highlight':'incorrect'}">
+    <strong>${correct?'✓ Correct!':'✕ Incorrect'}</strong>${detail}</div>`
 }
 function buildScale() {
   const {key,picks,options}=sequence
   const notes=theory.scale(key)
   const done=picks.length===7
-  const correct=notes.every((note,i)=>note===picks[i])
+  const errors=notes.flatMap((note,i)=>note===picks[i]?[]:
+    [`${theory.ordinal[i]} degree · You chose ${picks[i]}. Correct answer: ${note}.`])
   return title(key+' major','theory','Music theory')+`
     <p>Choose the seven notes in ascending order, starting with ${key}. Use each letter once.</p>
-    <div class="scale">${notes.map((note,i)=>`<div class="${done && picks[i]===note?'highlight':''}"><span>${i+1}</span><b>${picks[i]||'–'}</b></div>`).join('')}</div>
-    ${done?`<p role="status">${correct?'Correct!':'Check the highlighted notes against the scale below.'}</p>
-      ${correct?'':scaleTable(key)}<button class="wide primary" id="buildScale">Try again</button>`:
+    <div class="scale">${notes.map((note,i)=>`<div class="${!done?'':picks[i]===note?'highlight':'incorrect'}"><span>${i+1}${!done?'':picks[i]===note?' ✓':' ✕'}</span><b>${picks[i]||'–'}</b></div>`).join('')}</div>
+    ${done?`${verdict(!errors.length,errors.join('<br>'))}
+      ${errors.length?scaleTable(key):''}<button class="wide primary" id="buildScale">Try again</button>`:
       `<div class="answers">${options.map((note,i)=>`<button class="secondary" data-pick="${i}" ${picks.includes(note)?'disabled':''}>${note}</button>`).join('')}</div>
       <button class="link wide" id="undo" ${picks.length?'':'disabled'}>Undo last note</button>`}
     `
@@ -185,13 +191,41 @@ function pick(index) {
   }
   paint()
 }
+function recap() {
+  const revealed=deck.filter(c=>c.choice===null).length
+  const right=deck.filter(c=>c.choice===c.answer).length
+  const attempts=deck.length-revealed
+  const notes=theory.scale(card.key)
+  const review=notes.map((note,index)=>deck.some(c=>c.index===index && c.choice!==c.answer)
+    ?theory.ordinal[index]+' · '+note:null).filter(Boolean)
+  return title('Session complete','theory','Music theory')+`
+    <div class="panel"><h2>${card.key} major · ${deck.length} questions</h2>
+    <p>${attempts?right+' of '+attempts+' attempts correct':'All answers revealed'} · ${revealed} revealed</p>
+    ${scaleTable(card.key)}
+    <p>${review.length?'Review these degrees<br>'+review.join(' &nbsp; / &nbsp; '):'You recognised every degree in every round.'}</p></div>
+    <button class="wide primary" id="drill">Practise again</button>
+    <button class="wide secondary" data-go="theory">Back to music theory</button>`
+}
+function recallOption(option,i) {
+  const done=card.choice!==undefined
+  const right=done && option===card.answer
+  const wrong=!right && option===card.choice
+  const style=right?'highlight':wrong?'incorrect':''
+  const mark=right?'✓':wrong?'✕':''
+  return `<button class="secondary ${style}" data-choice="${i}" ${done?'disabled':''}>${mark} ${option}</button>`
+}
 function recall() {
+  if(cursor===deck.length) return recap()
   const done=card.choice!==undefined
   const notes=theory.scale(card.key)
-  return title(card.key+' major','theory','Music theory')+`<h2>${card.prompt}</h2>
-  <div class="answers">${card.options.map((option,i)=>`<button class="secondary ${done && option===card.answer?'highlight':''}" data-choice="${i}" ${done?'disabled':''}>${option}</button>`).join('')}</div>
-  ${done?`<p role="status">${card.choice===card.answer?'Correct.':card.choice===null?'Answer shown.':'You chose '+card.choice+'.'} The ${theory.ordinal[card.index]} of ${card.key} major is ${notes[card.index]}.</p>
-  ${scaleTable(card.key,card.index)}<button class="wide primary" id="drill">Next card</button>`:'<button class="wide link" id="showCard">Reveal answer</button>'}`
+  return title(card.key+' major','theory','Music theory')+`<div class="row"><small>Round ${Math.floor(cursor/7)+1} of ${deck.length/7}</small><span>Question ${cursor+1} of ${deck.length}</span></div>
+  <progress aria-label="Questions completed" max="${deck.length}" value="${cursor+Number(done)}"></progress>
+  <h2>${card.prompt}</h2>
+  <div class="answers">${card.options.map(recallOption).join('')}</div>
+  ${done?`${card.choice===null?'<p role="status">Answer revealed</p>':
+    verdict(card.choice===card.answer,card.choice===card.answer?'':`You chose <b>${card.choice}</b>. The correct answer is <b>${card.answer}</b>.`)}
+  <p>The ${theory.ordinal[card.index]} of ${card.key} major is ${notes[card.index]}.</p>
+  ${scaleTable(card.key,card.index)}<button class="wide primary" id="nextCard">${cursor===deck.length-1?'View results':'Next card'}</button>`:'<button class="wide link" id="showCard">Reveal answer</button>'}`
 }
 
 let started=0, resultIndex=0, demoRoot=0
@@ -363,7 +397,16 @@ document.addEventListener('click',event=>{
       return go('buildScale')
     }
     case 'undo': sequence.picks.pop();return paint()
-    case 'drill': card=theory.card(data.settings.key,data.settings.direction);return go('recall')
+    case 'drill':
+      deck=theory.deck(data.settings.key,data.settings.direction,data.settings.rounds)
+      cursor=0
+      card=deck[cursor]
+      return go('recall')
+    case 'nextCard':
+      if(card.choice===undefined || cursor>=deck.length) return
+      cursor++
+      if(cursor<deck.length) card=deck[cursor]
+      return go('recall')
     case 'replay':return replay()
     case 'reveal':return answer(null)
     case 'advance':return nextQuestion()
