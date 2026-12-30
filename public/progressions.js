@@ -15,6 +15,28 @@ globalThis.progressions = (() => {
     const shift=lower && degree>=4 ? -12 : 0
     return [0,2,4].map(step=>learning.degree(rootMidi(key),degree+step)+shift)
   }
+  // Keep the left hand on the Nashville root. Invert only the right hand,
+  // minimising movement while keeping it in a comfortable, separate register.
+  function voicings(key,id,lower) {
+    const tonic=rootMidi(key)
+    let previous=[tonic+4,tonic+7,tonic+12]
+    return patterns[id].map(degree=>{
+      const notes=triad(key,degree,false)
+      const bass=triad(key,degree,lower)[0]-12
+      let upper,best=Infinity
+      for(let inversion=0;inversion<3;inversion++) {
+        for(const shift of [-12,0,12]) {
+          const candidate=notes.map(n=>n+shift)
+          if(candidate[0]<tonic || candidate[2]>tonic+17) continue
+          const cost=candidate.reduce((sum,n,i)=>sum+(n-previous[i])**2,0)
+          if(cost<best) {best=cost;upper=candidate}
+        }
+        notes.push(notes.shift()+12)
+      }
+      previous=upper
+      return {bass,upper}
+    })
+  }
   function names(key,id) {
     const scale=theory.scale(learning.roots[key])
     return patterns[id].map(n=>scale[n-1]+(['','m','m','','','m','°'][n-1])).join(' → ')
@@ -67,5 +89,5 @@ globalThis.progressions = (() => {
   function variation(block,n) {
     return n%2 ? {...block,lower:!block.lower} : block
   }
-  return {levels,patterns,ids,label,triad,names,question,testDeck,plan,variation,spacing,beat,cue}
+  return {levels,patterns,ids,label,triad,voicings,names,question,testDeck,plan,variation,spacing,beat,cue}
 })()

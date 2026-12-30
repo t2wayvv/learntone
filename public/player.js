@@ -11,18 +11,20 @@ const player = (() => {
   function update() {
     if (!track) return
     const time = audio.currentTime
-    const block=track.blocks[blockAt(time)]
+    const {index,local,hidden,thinking,prompt,replaying}=listening.position(track,time)
+    const block=track.blocks[index]
     const {root,quality}=block
-    const local=time%track.group
     const leading=track.timing==='before'?track.slot:0
     const repeat=Math.min(track.repeats,1+Math.floor(Math.max(0,local-leading)/(track.step??2.5)))
-    const prompt=track.slot && (local<leading || (track.timing==='after' && local>=track.group-track.slot))
     if(!prompt) spoken=-1
     if(prompt && !track.embedded && !audio.paused && !audio.ended && spoken!==blockAt(time)) {
       spoken=blockAt(time)
       labels.speak(track.level,quality)
     }
-    if(track.level) {
+    if(hidden) {
+      find('quality').textContent=track.level?'Which progression?':'Which chord?'
+      find('notes').textContent=thinking?'Think of your answer':'Listen closely'
+    } else if(track.level) {
       const lower=progressions.variation(block,repeat-1).lower
       find('quality').textContent=progressions.label(quality)
       find('notes').textContent=learning.roots[root]+' major · '+progressions.names(root,quality)+(lower?' · Lower':' · Higher')
@@ -31,6 +33,7 @@ const player = (() => {
       find('notes').textContent = learning.spell(root,quality).join('   ·   ')
     }
     find('status').textContent = audio.error ? 'Audio unavailable' : audio.ended ? 'Session complete' :
+      track.flash?(thinking?'Think · '+Math.ceil(track.answerAt-local)+'s':prompt?'Answer':replaying?'Replay':'Card '+(index+1)+' of '+track.blocks.length):
       prompt?'Spoken label':'Repeat '+repeat+' of '+track.repeats
   }
   function tick() {
@@ -40,7 +43,7 @@ const player = (() => {
     if(time>last) {
       while(last<time && last<track.duration) {
         const index=blockAt(last)
-        const end=Math.min(time,(index+1)*track.group)
+        const end=Math.min(time,index===track.blocks.length-1?track.duration:(index+1)*track.group)
         if(end<=last) break
         player.credit(track.blocks[index].quality,end-last,track.level)
         last=end
@@ -90,11 +93,11 @@ const player = (() => {
     stop()
     track=null
     if(url) URL.revokeObjectURL(url)
-    url=URL.createObjectURL(new Blob([session.render(next)],{type:'audio/wav'}))
+    url=URL.createObjectURL(session.file(next))
     track=next
-    find('pathLabel').textContent=track.level?'PROGRESSIONS / LEVEL 0'+track.level:'CHORDS / LEVEL 01'
+    find('pathLabel').textContent=track.level?'PROGRESSIONS / LEVEL 0'+track.level:'CHORDS / LEVEL 0'+(track.chordLevel||1)
     spoken=-1
-    find('voiceInfo').textContent=track.embedded?'Recorded prompts included in the WAV.':
+    find('voiceInfo').textContent=track.embedded?(track.speaker==='builtIn'?'Offline voice':'Recorded voice')+' · Included in the WAV.':
       track.slot?'Device voice · Keep LearnTone open for speech. Saved WAV contains piano only.':'Voice off'
     find('playPractice').textContent=track.level?'Practise this level':'Practise these chords'
     find('prev').ariaLabel=track.level?'Previous progression':'Previous chord'

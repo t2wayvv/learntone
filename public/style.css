@@ -161,3 +161,42 @@ footer{text-align:center;font-size:12px;margin:38px 0 0}
 .voice-row b{flex:1}
 .voice-row button{min-width:44px}
 #voiceInfo{font-size:14px}
+.lesson{margin-top:10px;font-size:14px}
+.routine{display:flex;align-items:center;gap:14px}
+.routine .strip{min-width:0;margin:6px 0}
+.routine .strip>span{min-width:0;overflow-wrap:anywhere}
+#saveRoutine{overflow-wrap:anywhere}
+
+.chord-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:18px 0}
+.chord-options button{padding:12px 8px;overflow-wrap:anywhere}
+.tones,.strip span.tones{font-size:clamp(18px,5vw,25px);color:var(--ink);font-weight:650;line-height:1.55}
+.note-bank{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.note-bank button{padding:0;font-size:clamp(15px,4.7vw,21px)}
+summary{cursor:pointer;line-height:44px;color:var(--muted)}
+.hero h1,.cover h1,.narrow h1{overflow-wrap:anywhere;max-width:100%}
+
+/* Training and study shortcuts */
+.training-controls{padding-block:3px;margin:16px 0}
+.training-controls details{border-top:1px solid var(--line);padding:4px 0}
+.mode-grid,.study-links{display:grid;gap:10px}
+.mode-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}
+.mode-grid button{flex-direction:column;padding:14px 2px;gap:6px}
+.mode-grid span{font-size:13px;font-weight:500}
+.mode-grid .secondary span{color:var(--muted)}
+.study-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+.study-links .strip{gap:10px;padding:16px}
+.reports{font-size:14px}
+.reports button{padding-inline:7px}
+.level-report{border:1px solid var(--line);background:var(--panel);margin:12px 0;border-radius:13px;padding:0 16px}
+.level-report summary{padding:15px 0;line-height:1.45}
+.level-report summary span{color:var(--ink);font-weight:650}
+.level-report summary b{display:block;font-size:14px;font-weight:500;margin-top:3px}
+.level-report .complete{color:var(--ink)}
+.level-report .row{margin-top:5px}
+.level-report .link{margin:0 0 8px}
+@media(max-width:480px){
+  .study-links .strip{align-items:flex-start;flex-direction:column;padding:14px 12px}
+  .reports{display:grid;grid-template-columns:1fr 1fr}
+  .mode-grid{gap:6px}
+  .mode-grid span{font-size:12px}
+}

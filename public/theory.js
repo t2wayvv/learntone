@@ -69,5 +69,10 @@ globalThis.theory = (() => {
     }
     return !before.mastered && mastery(stat).mastered
   }
-  return {keys,scale,card,deck,ordinal,goal,mastery,recordRecall}
+  function spellingDeck({studyLength,studyRoot,studyLevel},random=Math.random) {
+    return learning.practiceDeck(studyLength,random,studyLevel).map(({quality})=>({
+      quality,root:studyRoot<0?Math.floor(random()*12):studyRoot
+    }))
+  }
+  return {spellingDeck,keys,scale,card,deck,ordinal,goal,mastery,recordRecall}
 })()

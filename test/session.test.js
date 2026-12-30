@@ -58,3 +58,18 @@ test('rendered pitches contain C4 and G4 plus the correct third', () => {
     }
   }
 })
+
+test('extended piano chords include the seventh and ninth',()=>{
+  for(const [id,pitches] of [[6,[60,64,67,71]],[14,[60,64,67,74]],[16,[60,63,67,70,74]]]) {
+    const clip=s.sample(0,id)
+    for(const midi of pitches) {
+      let re=0,im=0
+      for(let i=0;i<s.rate;i++) {
+        const angle=i*2*Math.PI*s.frequency(midi)/s.rate
+        re+=clip[i]*Math.cos(angle)
+        im+=clip[i]*Math.sin(angle)
+      }
+      assert.ok(Math.hypot(re,im)/s.rate>800,'missing MIDI '+midi)
+    }
+  }
+})

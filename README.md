@@ -2,7 +2,15 @@
 
 Listen first. Test second. Master through repetition.
 
-LearnTone is a mobile-first ear training website with an independent Music Theory section. The home screen starts a major and minor listening session. Choose Chords to compare major and minor, practise with feedback or take a 5, 10, 15 or 20-question test. Listen switches between Chords and Progressions, with pattern, root or key, repeats, announcements and continuous playback controls. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. Progressions includes 13 numbered patterns across four levels. Melodies are planned. See [the checklist](ROADMAP.md).
+LearnTone is a mobile-first ear training website with an independent Music Theory section. Home starts with major and minor and follows the selected listening path and pattern. Choose Chords to compare qualities on the same root, practise with feedback or take a 5, 10, 15 or 20-question test. Listen switches between Chords and Progressions, with pattern, root or key, repeats, announcements and continuous playback controls. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. It also teaches chord spelling across 12 roots. Progressions includes 13 numbered patterns across four levels. Melodies are planned. See [the checklist](ROADMAP.md).
+
+## Finding your way around
+
+- Home offers both resume actions when a listening session and an ear exercise are unfinished. The latest one appears first. You can jump straight into scales or chord spelling.
+- Ear Training uses the same Listen, Practise and Test controls for both paths. Expand Practice & test settings to change lengths and spoken feedback.
+- Listen puts saved routines and resume controls above the session builder. Playback options below the builder control voice and looping.
+- Theory keeps scale recall and chord spelling separate.
+- Progress separates Chords, Progressions, Theory and History. Expand a level to inspect its scores without changing what plays next. Train level selects that level. History contains ear training tests and recent activity. Spelling results live under Theory.
 
 ## Run on your Mac
 
@@ -28,17 +36,18 @@ A phone accessing the Mac's LAN address needs trusted HTTPS for the [service wor
 
 ## Hands-free listening and spoken answers
 
-1. Open Listen, choose Chords or Progressions and select your pattern. Pick Before group, After group or Off. Continuous playback repeats the same generated track. Set up and check playback before travelling.
-2. With no saved labels, supported browsers use live English speech in the foreground. Timing and offline availability depend on the device. Live speech is outside the WAV, so it may pause or overlap, especially when another app is active. The piano plays on its own if speech is unavailable.
-3. For voice inside the WAV, use Record missing labels in Listen over HTTPS or localhost. Grant microphone permission only if you want to record. Tap Record, say the displayed words once when prompted and let the 2.4-second recording finish. Check each label with Play. Use Delete to remove and re-record it. The site stores trimmed recordings in this browser under learntone.voice.* and never uploads them. Clear them separately from Reset progress. Deleting browser data also removes them.
-4. Save all labels needed by your selection, then start a new session. Check the player says recorded prompts are included. Save WAV includes those recordings. Test the file in Files and test locking the phone separately in Safari and the installed site. Changing the selection can require additional labels.
-5. For active practice select Unlimited, 10 or 20 questions. End practice opens a summary at any time. Reveals are counted separately. Speak answers announces the correct label after choosing or revealing. Tests never announce answers.
+1. In Listen, choose Chords or Progressions. Guided listening plays repeated groups with optional announcements before or after. Audio flashcards play one example, wait 2–10 seconds, speak the answer and replay the identical example. The screen hides the answer until the reveal. Flashcards count toward listening time only.
+2. Select a short session or 5, 10, 20 or 30 minutes. Extra time is distributed as rests between complete examples. Continuous playback repeats the generated file. Turn it off for a timed finish.
+3. Built-in voice uses the offline cue synthesizer in public/speech.js. Preview voice plays the current selection. The voice sounds synthetic and uses no downloads or microphone. The same WAV contains both voice and piano. Device voice is an optional foreground setting in guided listening only. Device speech depends on the browser and is absent from downloaded audio.
+4. To use your own voice, choose My recordings and record the displayed labels over HTTPS or localhost. Each tap records up to 2.4 seconds. Check with Play and remove with Delete. The site stores trimmed recordings in the current browser under learntone.voice.* and never uploads them. Clear them separately from Reset progress. The built-in voice covers incomplete sets. Saved WAVs include the selected voice.
+5. Save routine stores a named set of listening settings on the device. Home shows the two most recently saved routines. Listen → Saved routines lists all of them. Tap one to play a fresh session without changing the other path’s level, key or pattern. Saving the same name offers to replace it. Delete a routine from Listen → Saved routines. A routine saves no generated audio. Resume session restores the actual order and position of your last track.
+6. For active practice select Unlimited, 10 or 20 questions. End practice opens a summary at any time. Reveals are counted separately. Speak answers announces the correct label after choosing or revealing. Tests never announce answers.
 
-The audio engine uses public/voice.js to assemble recorded numbers and chord names into the session. A complete label set is required for embedded speech. Microphone capture uses MediaRecorder and Web Audio. No speech-generation API is needed by the site.
+The audio engine uses public/listening.js to schedule groups and public/voice.js to assemble numbers and chord names. No speech-generation API is needed by the site.
 
 ## Listening checklist
 
-For the two-minute timing check choose Listen, both qualities, C, four repetitions, Announce off and continuous playback off. Start at low volume. Use a silent app like Notes when switching. Avoid competing media or force-quitting LearnTone during playback. Record iPhone model, iOS version, speaker or headphones, Low Power Mode and any interruption time.
+For the two-minute timing check choose Listen, Guided listening, both qualities, C, four repetitions, Short session, Announce off and continuous playback off. Start at low volume. Use a silent app like Notes when switching. Avoid competing media or force-quitting LearnTone during playback. Record iPhone model, iOS version, speaker or headphones, Low Power Mode and any interruption time.
 
 | Check | Safari | Home Screen |
 | --- | --- | --- |
@@ -48,33 +57,55 @@ For the two-minute timing check choose Listen, both qualities, C, four repetitio
 | Unlock, switch to Notes for 45 seconds and return. Check elapsed time and chord label. | — | — |
 | Let playback finish at 2:00. Replay without overlap. | — | — |
 | After offline setup, close the page or web app, enable airplane mode with Wi-Fi off, reopen and play. Restore Wi-Fi. | — | — |
+| Run a five-minute flashcard routine with Built-in voice. Confirm speech and exact replay through several locked-screen answers. | — | — |
+| Check saved routines launch from Home after an offline restart. Test 10, 20 and 30 minutes separately. | — | — |
 | Try Save WAV. If Safari opens a preview use Share → Save to Files. Play the saved file while locked. | — | — |
 
 If playback stops, note whether the timer froze, restarted or advanced silently. Compare Files playback with browser playback. A next experiment is to serve the same WAV as a seekable HTTPS resource supporting byte ranges instead of a blob URL. Test interruptions and longer sessions separately before relying on passive listening.
 
 ## Implementation and evidence
 
-- public/learning.js defines root-relative triads [0,4,7] and [0,3,7], scale degrees, questions, scheduling and scoring. public/session.js renders at A4 = 440 Hz with C4 as the default root. Synthesised piano keys use slightly detuned strings, decaying partials and damped releases. Each chord uses four variations in strike timing, volume and release. The piano uses no third-party samples. Optional speech is separate from piano synthesis. This is a test timbre. Sampled piano selection and commercial licence review remain open.
-- Each clip lasts two seconds. With announcements off, four attacks spaced 2.5 seconds apart form a 12-second group including a longer final rest. Five major/minor pairs fill one 22,050 Hz mono PCM16 WAV of 5,292,044 bytes. Memory grows with duration. Do not extend this approach to hour-long sessions without mobile profiling and chunking or compression.
+- public/learning.js derives root-relative semitone intervals and note letters from chord formulas and defines scale degrees, questions, scheduling and scoring. public/session.js renders at A4 = 440 Hz with C4 as the default root. Synthesised piano keys use slightly detuned strings, decaying partials and damped releases. Each chord uses four variations in strike timing, volume and release. The piano uses no third-party samples. Optional speech is separate from piano synthesis. This is a test timbre. Sampled piano selection and commercial licence review remain open.
+- Each clip lasts two seconds. With announcements off, four attacks spaced 2.5 seconds apart form a 12-second group including a longer final rest. Five major/minor pairs fill one 22,050 Hz mono PCM16 WAV of 5,292,044 bytes. The file renderer assembles immutable Blob parts, reusing repeated examples, voice prompts and rests. A 30-minute PCM16 file is 79,380,044 bytes. Browser memory use can differ from file size. Profile iPhone memory before extending sessions.
 - public/player.js creates one in-memory blob URL for the native HTML audio player and download. The play gesture starts a complete track. No background JavaScript timers schedule notes. The label follows playback time. Media Session metadata and controls are optional and browser-dependent.
 - public/sw.js caches only the static shell and icons. Audio is generated on demand. Increment the cache version with shell changes and close all old tabs for activation. Browser storage can be evicted.
 - scripts/ contains local development tooling only. The Render Blueprint runs the audio and site checks and publishes only **public**. No runtime server is required. Never publish the project root.
 - npm test verifies rendered pitches, timing, silence, peak bounds, WAV structure, display mapping, certificate generation and static cache resource availability. macOS afinfo independently read a 120-second WAV. The sandbox denied listening sockets and headless Chrome aborted. The user heard the original track after locking their phone and described the sound as robotic. The revised sound needs a listening test. Offline restart, installation, controls and app switching remain unverified.
 
+## Chord levels and theory
+
+**Ear Training → Chords** offers eight unlocked levels. Each level has its own listening set, practice choices, tests and mastery calculation. Progress shows every level with the selected one expanded. Changing levels resets the listening pattern to the entire level. New scores extend the original local arrays, keeping major and minor at indices 0 and 1.
+
+| Level | Qualities |
+| --- | --- |
+| 1 | Major, minor |
+| 2 | Diminished, augmented |
+| 3 | Sus2, sus4 |
+| 4 | Major 7, minor 7 |
+| 5 | Dominant 7, half-diminished 7 |
+| 6 | Diminished 7, minor-major 7 |
+| 7 | Major 6, minor 6, add9 |
+| 8 | Major 9, minor 9, dominant 9 |
+
+**Theory → Chords** shows the formula and notes for each quality. Tap a card to hear it. Random roots use C for study and randomise the test. Choose 5, 10 or 20 questions and enter the notes in root position, in order. C major is C · E · G. C add9 is C · E · G · D. Exact spelling matters, so C diminished 7 ends in B♭♭, even though A sounds the same. Use the expandable keyboard row for double accidentals.
+
+Results include a review and a retry of missed questions. The last five summaries appear in Theory and Progress. Up to 100 summaries are stored locally, separately from scale recall and ear training. Leaving an unfinished spelling test discards the round. Check extended chord labels and the keyboard on an iPhone before release.
+
 ## Chord progressions
 
-Open Progressions from Ear Training or use the shortcut on Home. Choose a level and major key. The Higher and Lower buttons preview the same pattern with different registers. Level 1 starts directly with chord 1. In levels 2–4 a single high tonic note establishes the key, followed by a pause and the numbered chords. The cue is the same across each level so it cannot identify which pattern starts on 1. With Random selected, previews use C and questions and listening groups choose a random key.
+Open Progressions from Ear Training or use the shortcut on Home. Choose a level and major key. The Higher and Lower buttons preview the same upper voicings with different bass movement. Level 1 starts directly with chord 1. In levels 2–4 a single high tonic note establishes the key, followed by a pause and the numbered chords. The cue is the same across each level so it cannot identify which pattern starts on 1. With Random selected, previews use C and questions and listening groups choose a random key.
 
-- public/progressions.js stores scale degrees, stacks diatonic thirds and shifts the complete triads on degrees 4 through 7 down an octave for the lower version. For example, in C major, 1–6 plays C4–E4–G4 then either A4–C5–E5 or A3–C4–E4.
-- Listen covers a pattern or an entire level twice, alternating registers for each pattern at 80 BPM. The same renderer supplies both interactive examples and the continuous WAV. Practice reveals the answer and lets you compare the opposite register. Replay and retry preserve the original question.
+- public/progressions.js uses a root bass one octave below the original triad root. Lower drops the bass on degrees 4–7 another octave. Each upper triad is inverted to minimise the squared distances from the previous voices. In C major, 1–6 moves the bass from C3 to A3 or A2 while E4–G4–C5 moves to E4–A4–C5.
+- public/session.js synthesises a soft electric piano and detuned pad, with a low-pass filter and four damped reverb delays. Each chord spans two beats. The bass and all three upper notes sound together once per change. Touch varies gently by chord position and stays consistent on replay. Overlapping releases sustain through changes and fade before the final rest. Single-chord exercises retain the original block piano.
+- Short guided listening covers a pattern or an entire level twice, alternating registers for each pattern at 80 BPM. The same renderer supplies both interactive examples and the continuous WAV. Practice reveals the answer and lets you compare the opposite register. Replay and retry preserve the original question.
 - A 10-question test covers every pattern in the level in both registers. Five questions cannot cover every combination. Level mastery requires correct answers in both registers per pattern in addition to the usual test thresholds. Progression results are tracked separately from chord quality results.
 
 ## Learning and progress
 
 - public/theory.js spells notes by key signature. public/app.js handles navigation and recall. Recall runs for two or three shuffled rounds (14 or 21 questions). Both ways checks each degree in both directions. The summary lists missed and revealed degrees. Whole-scale and individual recall scores are kept by key, independently of chord scores.
-- Major key mastery uses three consecutive correct recall answers per degree across sessions, combining both question directions. Missing a degree resets only that degree. Reveals leave streaks unchanged. A separate perfect-session count requires every card answered correctly without reveals. Legacy totals remain visible but have no per-degree history. Progress → Major scales opens any of the 15 keys.
+- Major key mastery uses three consecutive correct recall answers per degree across sessions, combining both question directions. Missing a degree resets only that degree. Reveals leave streaks unchanged. A separate perfect-session count requires every card answered correctly without reveals. Legacy totals remain visible but have no per-degree history. Progress → Theory → Major scales opens any of the 15 keys.
 - Interactive playback uses Web Audio with the same PCM synthesis as offline rendering. Leaving the session stops playback. Locking the phone keeps the page open. The browser controls background support.
-- Local storage key learntone.progress holds version 1 preferences, resumable sessions, exposure time, practice and test statistics, the last 100 test results and six activity entries. Clearing site data removes these. A reveal is ungraded. Resuming a question restarts its timer. Test retries also count toward the level totals.
+- Local storage key learntone.progress holds version 1 preferences, named routines, resumable sessions, exposure time, practice and test statistics, the last 100 test results and six activity entries. Clearing site data removes these. A reveal is ungraded. Resuming a question restarts its timer. Test retries also count toward the level totals.
 - npm test includes a simulated UI walkthrough, all major key signatures, transposition, inversion, generated audio, persistence and score checks. Real-device verification is still needed. Try a random-root comparison, a five-question test with a retry, an F♯ major scale drill, light mode and an offline reload.
 
 ## Render deployment

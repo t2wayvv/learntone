@@ -1,7 +1,8 @@
-// Device speech is live. Only local recordings can be written into a WAV.
+// Device speech is live. Offline prompts and personal recordings can be embedded.
 globalThis.labels = (() => {
-  const words={major:'Major chord',minor:'Minor chord',1:'One',2:'Two',4:'Four',5:'Five',6:'Six'}
-  const ids=(level,id)=>level?progressions.patterns[id].map(String):[id?'minor':'major']
+  const words={major:'Major',minor:'Minor',1:'One',2:'Two',4:'Four',5:'Five',6:'Six',7:'Seven',9:'Nine',
+    diminished:'Diminished',augmented:'Augmented',sus:'Sus',dominant:'Dominant',half:'Half',add:'Add'}
+  const ids=(level,id)=>level?progressions.patterns[id].map(String):learning.qualities[id].voice
   const prefix='learntone.voice.'
   const clips={}
   const rate=22050
@@ -16,7 +17,8 @@ globalThis.labels = (() => {
     }
   }
   function text(level,id) {
-    return ids(level,id).map(k=>words[k]).join(', ')
+    if(level) return ids(level,id).map(k=>words[k]).join(', ')
+    return ids(level,id).map(k=>k==='sus'?'Suspended':words[k]).join(' ')+' chord'
   }
   function cancel() { if(supported()) speechSynthesis.cancel() }
   function speak(level,id) {
@@ -35,8 +37,8 @@ globalThis.labels = (() => {
   function missing(track) {
     return [...new Set(track.blocks.flatMap(b=>ids(track.level,b.quality)))].filter(id=>!clips[id])
   }
-  function recording(level,quality) {
-    const parts=ids(level,quality).map(id=>clips[id])
+  function recording(level,quality,speaker) {
+    const parts=ids(level,quality).map(id=>speaker==='builtIn'?cueVoice.word(id):clips[id])
     if(parts.some(part=>!part)) return null
     const out=new Int16Array(parts.reduce((size,part)=>size+part.length+gap,0))
     let start=0
@@ -46,15 +48,17 @@ globalThis.labels = (() => {
     }
     return out
   }
-  function prepare(track,timing) {
+  function prepare(track,timing,speaker) {
     if(!timing || timing==='off') return track
-    const embedded=missing(track).length===0
+    const personal=missing(track).length===0
+    if(speaker==='personal' && !personal || speaker==='device' && !supported()) speaker='builtIn'
+    const embedded=speaker?speaker!=='device':personal
     if(!embedded && !supported()) return track
     const lengths=track.blocks.map(({quality})=>embedded?
-      recording(track.level,quality).length/rate+.35:track.level?ids(track.level,quality).length*.75+.7:1.9)
+      recording(track.level,quality,speaker).length/rate+.35:Math.max(1.9,ids(track.level,quality).length*.75+.7))
     const slot=Math.ceil(Math.max(...lengths)*2)/2
     const group=track.group+slot
-    return {...track,timing,embedded,slot,group,duration:group*track.blocks.length}
+    return {...track,timing,speaker,embedded,slot,group,duration:group*track.blocks.length}
   }
   function remove(id) {
     localStorage.removeItem(prefix+id)

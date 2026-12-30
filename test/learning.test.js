@@ -72,13 +72,13 @@ test('mastery depends on scores for both patterns across roots',()=>{
     const q=L.question(0,()=>(n%2)*.8)
     L.record(data,'tested',L.assess(q,n%2,3))
   }
-  assert.equal(L.mastered(data.tested),false)
+  assert.equal(L.mastered(data.tested.slice(0,2)),false)
   for(const quality of [0,1]) {
     const q=L.question(1,()=>quality*.8)
     L.record(data,'tested',L.assess(q,quality,3))
   }
-  assert.equal(L.mastered(data.tested),true)
-  assert.equal(L.mastered(data.tested,{minimum:30}),false)
+  assert.equal(L.mastered(data.tested.slice(0,2)),true)
+  assert.equal(L.mastered(data.tested.slice(0,2),{minimum:30}),false)
 })
 
 test('passive and interactive PCM agree across all roots and both qualities',()=>{
@@ -160,7 +160,26 @@ test('the 13 progressions preserve Nashville degrees across keys and registers',
   }
 })
 
-test('1–6 starts directly with one C chord, then A4 or A3',()=>{
+test('inversions preserve all chord tones with stepwise upper voices and a separate root bass',()=>{
+  const pitchClasses=notes=>notes.map(n=>n%12).sort((a,b)=>a-b)
+  for(let key=0;key<12;key++) {
+    for(const [quality,pattern] of P.patterns.entries()) {
+      for(const lower of [false,true]) {
+        const chords=P.voicings(key,quality,lower)
+        assert.equal(chords.length,pattern.length)
+        chords.forEach(({bass,upper},i)=>{
+          const triad=P.triad(key,pattern[i],lower)
+          assert.equal(bass,triad[0]-12)
+          assert.ok(bass<upper[0] && upper[0]<upper[1] && upper[1]<upper[2])
+          assert.deepEqual(pitchClasses(upper),pitchClasses(triad))
+          if(i) upper.forEach((n,j)=>assert.ok(Math.abs(n-chords[i-1].upper[j])<=2))
+        })
+      }
+    }
+  }
+})
+
+test('1–6 sustains into the change with bass C3 to A3 or A2 and an identical interactive replay',()=>{
   const s=globalThis.listeningSession
   const track=P.plan({level:1,pKey:0,pPattern:2,pRepeats:2})
   const pcm=new Int16Array(s.render(track),44)
@@ -169,8 +188,21 @@ test('1–6 starts directly with one C chord, then A4 or A3',()=>{
     const offset=index*4*s.rate
     const clip=pcm.slice(offset,offset+4*s.rate)
     assert.deepEqual(clip,s.phrase({root:0,quality:2,lower}))
-    assert.deepEqual(clip.slice(0,s.rate),s.sample(0,0).slice(0,s.rate))
-    assert.deepEqual(clip.slice(1.5*s.rate,2.5*s.rate),s.sample(lower?-3:9,1).slice(0,s.rate))
+    const strength=(start,midi)=>{
+      let re=0,im=0
+      for(let i=0;i<s.rate*.5;i++) {
+        const angle=i*2*Math.PI*s.frequency(midi)/s.rate
+        const value=clip[start*s.rate+i]
+        re+=value*Math.cos(angle)
+        im+=value*Math.sin(angle)
+      }
+      return Math.hypot(re,im)/(s.rate*.5)
+    }
+    assert.ok(strength(0,48)>1200)
+    assert.ok(strength(1.5,lower?45:57)>1200)
+    assert.ok(clip.slice(1.46*s.rate,1.5*s.rate).some(x=>Math.abs(x)>500))
+    assert.ok(clip.every(x=>Math.abs(x)<32000))
+    assert.equal(clip[3*s.rate-1],0)
     assert.ok(clip.slice(3*s.rate).every(x=>x===0))
   }
 })
@@ -244,5 +276,133 @@ test('test schedules cover both registers and offer distinct same-level choices'
         assert.equal(q.root,10)
       }
     }
+  }
+})
+
+import '../public/speech.js'
+import '../public/listening.js'
+
+test('offline voice covers all numbers and chord qualities with finite, bounded samples',()=>{
+  const keys=new Set(P.patterns.flat().map(String))
+  for(const id of ['major','minor',...keys]) {
+    const samples=cueVoice.word(id)
+    assert.ok(samples.length>6000)
+    assert.ok(samples.every(x=>Math.abs(x)<=18400))
+    assert.ok(samples.some(x=>x>2000))
+    assert.equal(samples.at(-1),0)
+  }
+})
+
+test('flashcards hide the answer, pause, announce and replay identical PCM for both paths',async()=>{
+  for(const path of ['chords','progressions']) {
+    const settings={...L.fresh().settings,lesson:'flash',listenPath:path,level:3,pPattern:7,thinking:5,pKey:-1,root:-1}
+    const track=listening.build(settings,()=>.4)
+    assert.ok(track.embedded)
+    const s=listeningSession
+    const wav=s.file(track)
+    const clip=new Int16Array(await wav.arrayBuffer(),44)
+    const attack=(track.answerAt-5)*s.rate
+    const answer=track.answerAt*s.rate
+    const replay=track.replayAt*s.rate
+    assert.ok(clip.subarray(0,attack).some(x=>x!==0))
+    assert.ok(clip.subarray(attack,answer).every(x=>x===0))
+    const label=labels.recording(track.level,track.blocks[0].quality,'builtIn')
+    assert.deepEqual(clip.subarray(answer,answer+label.length),label)
+    assert.deepEqual(clip.subarray(replay,replay+attack),clip.subarray(0,attack))
+    assert.ok(listening.position(track,0).hidden)
+    assert.ok(listening.position(track,track.answerAt-.5).thinking)
+    assert.ok(listening.position(track,track.answerAt).prompt)
+    assert.ok(listening.position(track,track.replayAt).replaying)
+    assert.equal(listening.position(track,track.replayAt).hidden,false)
+    assert.ok(listening.position(track,track.group).hidden)
+  }
+})
+
+test('5–30 minute WAVs have exact lengths with complete groups, including fractional start times',async()=>{
+  for(const minutes of [5,10,20,30]) {
+    for(const lesson of ['flash','listen']) {
+      const track=listening.build({...L.fresh().settings,minutes,lesson,thinking:8,listenPath:minutes%10?'chords':'progressions',level:4,pKey:-1})
+      const wav=listeningSession.file(track)
+      const bytes=minutes*60*22050*2
+      assert.equal(wav.size,bytes+44)
+      const header=new DataView(await wav.slice(0,44).arrayBuffer())
+      assert.equal(header.getUint32(40,true),bytes)
+      assert.ok(track.group>= (track.flash?track.replayAt+track.answerAt-track.thinking:track.repeats*(track.step??2.5)+track.slot))
+      assert.equal(listening.position(track,track.duration-.01).index,track.blocks.length-1)
+      assert.ok(new Int16Array(await wav.slice(-2000).arrayBuffer()).every(v=>v===0))
+    }
+  }
+})
+
+test('all chord levels match their intervals and spell all 12 roots',()=>{
+  const expected=[
+    [0,4,7],[0,3,7],[0,3,6],[0,4,8],[0,2,7],[0,5,7],
+    [0,4,7,11],[0,3,7,10],[0,4,7,10],[0,3,6,10],[0,3,6,9],[0,3,7,11],
+    [0,4,7,9],[0,3,7,9],[0,4,7,14],[0,4,7,11,14],[0,3,7,10,14],[0,4,7,10,14]
+  ]
+  assert.deepEqual(L.levels.flatMap(l=>l.ids),expected.map((_,i)=>i))
+  assert.deepEqual(L.spell(0,10),['C','E♭','G♭','B♭♭'])
+  assert.deepEqual(L.spell(6,3),['F♯','A♯','C𝄪'])
+  for(const [id,intervals] of expected.entries()) {
+    assert.ok(labels.recording(undefined,id,'builtIn').some(x=>x))
+    for(let root=0;root<12;root++) {
+      const pitches=intervals.map(i=>root+i)
+      assert.deepEqual(L.chord(root,id),pitches)
+      assert.deepEqual(L.spell(root,id).map(note=>{
+        const offset=['♭♭','♭','','♯','𝄪'].indexOf(note.slice(1))
+        assert.ok(offset>=0)
+        return ('C D EF G A B'.indexOf(note[0])+offset+10)%12
+      }),pitches.map(p=>p%12))
+    }
+  }
+})
+
+test('old progress retains original quality IDs and defaults to level one',()=>{
+  const legacy=L.fresh()
+  for(const key of ['practice','tested','exposure']) legacy[key].length=2
+  legacy.tested[1].count=6
+  legacy.routines=[{settings:{pattern:1}}]
+  delete legacy.settings.chordLevel
+  delete legacy.chordHistory
+  const updated=L.restore(JSON.stringify(legacy))
+  assert.deepEqual(updated.chordHistory,[])
+  assert.equal(updated.tested[1].count,6)
+  assert.equal(updated.tested[17].count,0)
+  assert.equal(updated.settings.chordLevel,1)
+  assert.deepEqual(L.selected(updated.routines[0].settings),[1])
+})
+
+test('level sets stay together on the same root, and spelling questions cover every quality',()=>{
+  for(let n=1;n<=8;n++) {
+    const {ids}=L.levelInfo(n)
+    const s={...L.fresh().settings,chordLevel:n,root:-1,studyLevel:n,studyRoot:-1}
+    const track=listening.build(s)
+    assert.deepEqual(track.blocks.slice(0,ids.length).map(b=>b.quality),ids)
+    assert.ok(track.blocks.slice(0,ids.length).every(b=>b.root===track.blocks[0].root))
+    const deck=T.spellingDeck(s,()=>.99)
+    assert.deepEqual(new Set(deck.map(c=>c.quality)),new Set(ids))
+    assert.ok(deck.every(c=>c.root===11))
+    s.pattern=ids.at(-1)
+    assert.ok(listening.build(s).blocks.every(b=>b.quality===s.pattern))
+  }
+})
+
+test('progressions strike the bass and three upper notes together once per change',()=>{
+  const s=globalThis.listeningSession
+  const block={root:0,quality:2,lower:true}
+  const keys=new Map()
+  s.phrase(block,keys)
+  // Isolate each attack with a single impulse in the dry note cache.
+  for(const id of keys.keys()) {
+    for(const sound of keys.values()) sound.fill(0)
+    keys.get(id)[0]=1
+    const attacks=[]
+    const pcm=s.phrase(block,{
+      has:key=>keys.has(key),
+      get:key=>{attacks.push(key);return keys.get(key)}
+    })
+    assert.equal(attacks.length,8)
+    const first=attacks.indexOf(id)
+    assert.equal(pcm.findIndex(x=>x!==0),Math.floor(first/4)*P.beat*s.rate)
   }
 })
