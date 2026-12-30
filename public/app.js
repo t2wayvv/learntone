@@ -30,7 +30,7 @@ const paths={
   theory:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
   home:'M3 10 12 3l9 7v11h-6v-8H9v8H3Z',
   setup:'M3 16v-4a9 9 0 0 1 18 0v4M3 14h4v7H5a2 2 0 0 1-2-2ZM21 14h-4v7h2a2 2 0 0 0 2-2Z',
-  chords:'M3 7l9-4 9 4-9 4ZM3 12l9 4 9-4M3 17l9 4 9-4',
+  training:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',
   progress:'M4 20v-6m7 6V4m7 16V9',
   settings:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   play:'M6 4v16l14-8Z',back:'M15 5l-7 7 7 7',arrow:'M9 5l7 7-7 7',
@@ -52,8 +52,12 @@ function activity(label) {
   data.activity.length=Math.min(6,data.activity.length)
 }
 function navigation() {
-  const tabs={home:'Home',chords:'Chords',setup:'Listen',theory:'Theory',progress:'Progress'}
-  const active=['recall','buildScale'].includes(page)?'theory':page==='listen'?'setup':['exercise','results'].includes(page)?'chords':page
+  const tabs={home:'Home',training:'Ear Training',setup:'Listen',theory:'Theory',progress:'Progress'}
+  const parentTab={
+    chords:'training',progressions:'training',exercise:'training',results:'training',
+    recall:'theory',buildScale:'theory',listen:'setup'
+  }
+  const active=parentTab[page] ?? page
   document.querySelector('nav').innerHTML=Object.entries(tabs).map(([id,label])=>
     `<button data-go="${id}" ${active===id?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')
 }
@@ -89,6 +93,22 @@ function print(index) {
   }
   return `<svg class="print" viewBox="0 0 360 170" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" aria-hidden="true">${lines}</svg>`
 }
+const learningPaths=[
+  {page:'chords',name:'Chords',summary:'Level 1 · 2 patterns',description:'Recognise major and minor chords.'},
+  {page:'progressions',name:'Progressions',summary:'4 levels · 13 patterns',description:'Identify chord sequences by ear.'},
+  {name:'Melodies',summary:'Coming soon',description:'Recognise sequences of notes.'}
+]
+function pathCards(expanded=false) {
+  return `<div class="${expanded?'training-paths':'paths'}">${learningPaths.map((path,i)=>
+    `<button class="tile t${i}" ${path.page?'data-go="'+path.page+'"':'disabled'}>
+      ${print(i)}<small>0${i+1}</small><b>${path.name}</b>
+      ${expanded?'<span>'+path.description+'</span>':''}
+      <span>${path.summary}</span>${path.page?icon('arrow'):''}
+    </button>`).join('')}</div>`
+}
+function training() {
+  return title('Ear Training')+pathCards(true)
+}
 function home() {
   const resume=data.last==='exercise' && data.exercise
   const offset=data.track?.offset??0
@@ -105,15 +125,13 @@ function home() {
     <button class="glass" data-go="${level?'progressions':'chords'}">Explore level</button></div>
     </article>
     <h2>Learning paths</h2>
-    <div class="paths">${['Chords','Progressions','Melodies'].map((name,i)=>
-    `<button class="tile t${i}" ${i===2?'disabled':i?'data-go="progressions"':'data-go="chords"'}>${print(i)}<small>0${i+1}</small><b>${name}</b>
-    <span>${i===2?'Coming soon':i?'4 levels · 13 patterns':'Level 1 · 2 patterns'}</span>${i===2?'':icon('arrow')}</button>`).join('')}</div>
+    ${pathCards()}
     <button class="strip" data-go="setup">${icon('setup')}<span><b>Hands-free listening</b><span>${time(duration)} · ${rootLabel()} · Customise session</span></span>${icon('arrow')}</button>
     <button class="strip" data-go="theory">${icon('theory')}<span><b>Music theory</b><span>Major scales · Notes &amp; degrees</span></span>${icon('arrow')}</button>
     <div class="row"><h2>Your progress</h2><button class="link" data-go="progress">View all</button></div>${stats()}${recent()}`
 }
 function chords() {
-  return title('Chords')+`<p>Level 1 · Major &amp; minor · ${L.mastered(data.tested)?'Mastered':'Open level'}</p>
+  return title('Chords','training','Ear Training')+`<p>Level 1 · Major &amp; minor · ${L.mastered(data.tested)?'Mastered':'Open level'}</p>
     <div class="panel">${rootField()}${lengthField()}</div>
     ${data.exercise && !data.exercise.level?'<button class="wide primary" data-start="resume">Resume '+(data.exercise.mode==='test'?'test':'practice')+'</button>':''}
     ${[['setup','Listen','Learn both sounds at your own pace.'],['practice','Practise','Guess, reveal and compare.'],['test','Test','Check your recognition without hints.']].map(([id,name,desc])=>
@@ -128,7 +146,7 @@ function progressionPage() {
   const key=pKey<0?0:pKey
   const stats=data.progressions
   const mastery=ids.every(id=>stats.tested[id]?.registers?.length===2) && L.mastered(ids.map(id=>stats.tested[id]))
-  return title('Progressions')+`
+  return title('Progressions','training','Ear Training')+`
     <p>First hear the home chord, then a pause. Identify only the chords after the pause. The numbers stay the same when a chord moves up or down an octave.</p>
     <div class="panel">
       ${select('Level','level',P.levels.map((_,i)=>[i+1,'Level '+(i+1)]))}
@@ -342,7 +360,7 @@ function results() {
   <button class="secondary wide" data-go="${h.level?'progressions':'chords'}">Back to ${h.level?'progressions':'chords'}</button>
   <h2>Answer review</h2>${h.rows.map((r,i)=>`<div class="row record">${i+1}. ${L.roots[r.root]} ${label(r.quality)} <span>${r.correct?'Correct':'Chose '+label(r.answer)} · ${r.seconds.toFixed(1)}s</span></div>`).join('')}`
 }
-const pages={home,chords,progressions:progressionPage,setup,settings,progress,exercise,results,theory:theoryPage,recall,buildScale,
+const pages={home,training,chords,progressions:progressionPage,setup,settings,progress,exercise,results,theory:theoryPage,recall,buildScale,
   listen:()=>'<button class="back" data-go="'+(data.track.level?'progressions':'setup')+'">'+icon('back')+'Listening session</button>'}
 function paint() {
   document.documentElement.dataset.theme=data.settings.theme

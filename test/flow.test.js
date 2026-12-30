@@ -192,3 +192,32 @@ test('progression sessions, comparisons, tests and retries preserve key and regi
   click({answer:first.quality})
   assert.match(screen(),/100%/)
 })
+
+test('Ear Training groups both playable paths and keeps Home shortcuts',()=>{
+  const {click,run,screen}=app()
+  const nav=()=>run("document.querySelector('nav').innerHTML")
+  const active=tab=>assert.ok(nav().includes('data-go="'+tab+'" aria-current="page"'))
+  active('home')
+  assert.equal(nav().match(/<button/g).length,5)
+  assert.match(nav(),/Ear Training/)
+  assert.doesNotMatch(nav(),/data-go="chords"/)
+  for(const path of ['chords','progressions']) {
+    assert.ok(screen().includes('data-go="'+path+'"'))
+    click({go:'training'})
+    active('training')
+    assert.match(screen(),/<h1>Ear Training<\/h1>/)
+    assert.match(screen(),/class="tile t2" disabled/)
+    assert.match(screen(),/Coming soon/)
+    assert.ok(screen().includes('data-go="'+path+'"'))
+    click({go:path})
+    active('training')
+    assert.match(screen(),/class="back" data-go="training"/)
+    click({start:'practice'})
+    active('training')
+    click({go:'home'})
+  }
+  for(const page of ['setup','theory','progress']){
+    click({go:page})
+    active(page)
+  }
+})

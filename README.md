@@ -53,7 +53,7 @@ If playback stops, note whether the timer froze, restarted or advanced silently.
 
 ## Chord progressions
 
-Open Progressions from Home. Choose a level and major key. The Higher and Lower buttons preview the same pattern with different registers. The first chord establishes the key. After a pause, count only the chords in the pattern. With Random selected, previews use C and questions and listening groups choose a random key.
+Open Progressions from Ear Training or use the shortcut on Home. Choose a level and major key. The Higher and Lower buttons preview the same pattern with different registers. The first chord establishes the key. After a pause, count only the chords in the pattern. With Random selected, previews use C and questions and listening groups choose a random key.
 
 - public/progressions.js stores scale degrees, stacks diatonic thirds and shifts the complete triads on degrees 4 through 7 down an octave for the lower version. For example, in C major, 1–6 plays C4–E4–G4 then either A4–C5–E5 or A3–C4–E4.
 - Listen covers a pattern or an entire level twice, alternating registers for each pattern at 80 BPM. The same renderer supplies both interactive examples and the continuous WAV. Practice reveals the answer and lets you compare the opposite register. Replay and retry preserve the original question.
