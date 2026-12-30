@@ -55,7 +55,7 @@ function navigation() {
   const tabs={home:'Home',training:'Ear Training',setup:'Listen',theory:'Theory',progress:'Progress'}
   const parentTab={
     chords:'training',progressions:'training',exercise:'training',results:'training',
-    recall:'theory',buildScale:'theory',listen:'setup'
+    recall:'theory',buildScale:'theory',listen:'setup',voices:'setup',practiceDone:'training'
   }
   const active=parentTab[page] ?? page
   document.querySelector('nav').innerHTML=Object.entries(tabs).map(([id,label])=>
@@ -116,7 +116,7 @@ function home() {
   const level=resume?data.exercise.level:partial?data.track.level:null
   const prompt=resume?(data.exercise.mode==='test'?'Resume test':'Resume practice'):partial?'Resume listening':'Start listening'
   const start=resume?'resume':partial?'continue':'pair'
-  const duration=10*(2.5*data.settings.repeats+2)
+  const duration=listeningPlan(data.settings.listenPath).duration
   return `<article class="hero">
     <small><i></i>${resume||partial?'Continue learning':'Chord recognition'} &nbsp; / &nbsp; Level 0${level||1}</small>
     <h1>${level?'Progressions':!resume && partial && data.track.blocks.every(b=>b.quality===data.track.blocks[0].quality)?nameOf(data.track.blocks[0].quality)+' chords':'Major <em>&amp;</em> minor'}</h1>
@@ -126,13 +126,19 @@ function home() {
     </article>
     <h2>Learning paths</h2>
     ${pathCards()}
-    <button class="strip" data-go="setup">${icon('setup')}<span><b>Hands-free listening</b><span>${time(duration)} · ${rootLabel()} · Customise session</span></span>${icon('arrow')}</button>
+    <button class="strip" data-go="setup">${icon('setup')}<span><b>Hands-free listening</b><span>${time(duration)} · ${data.settings.listenPath==='chords'?'Chords':'Progressions'} · Customise session</span></span>${icon('arrow')}</button>
     <button class="strip" data-go="theory">${icon('theory')}<span><b>Music theory</b><span>Major scales · Notes &amp; degrees</span></span>${icon('arrow')}</button>
     <div class="row"><h2>Your progress</h2><button class="link" data-go="progress">View all</button></div>${stats()}${recent()}`
 }
+const levelField=()=>select('Level','level',P.levels.map((_,i)=>[i+1,'Level '+(i+1)]))
+const keyField=()=>select('Major key','pKey',[[-1,'Random'],...L.roots.map((name,i)=>[i,name])])
+const practiceFields=()=>select('Practice length','practiceLength',[[0,'Unlimited'],[10,'10 questions'],[20,'20 questions']])+
+  select('Speak answers','feedbackVoice',[[1,'After answering'],[0,'Off']])
+const cueHelp=level=>level===1?'Each pattern starts on 1, with no extra cue.':
+  'A short, high note gives you the key. Count the chords after the pause.'
 function chords() {
   return title('Chords','training','Ear Training')+`<p>Level 1 · Major &amp; minor · ${L.mastered(data.tested)?'Mastered':'Open level'}</p>
-    <div class="panel">${rootField()}${lengthField()}</div>
+    <div class="panel">${rootField()}${practiceFields()}${lengthField()}</div>
     ${data.exercise && !data.exercise.level?'<button class="wide primary" data-start="resume">Resume '+(data.exercise.mode==='test'?'test':'practice')+'</button>':''}
     ${[['setup','Listen','Learn both sounds at your own pace.'],['practice','Practise','Guess, reveal and compare.'],['test','Test','Check your recognition without hints.']].map(([id,name,desc])=>
       `<button class="strip" ${id==='setup'?'data-go="setup"':'data-start="'+id+'"'}>${icon(id)}<span><b>${name}</b><span>${desc}</span></span>${icon('arrow')}</button>`).join('')}
@@ -147,12 +153,12 @@ function progressionPage() {
   const stats=data.progressions
   const mastery=ids.every(id=>stats.tested[id]?.registers?.length===2) && L.mastered(ids.map(id=>stats.tested[id]))
   return title('Progressions','training','Ear Training')+`
-    <p>First hear the home chord, then a pause. Identify only the chords after the pause. The numbers stay the same when a chord moves up or down an octave.</p>
+    <p>${cueHelp(level)} The numbers stay the same when a chord moves up or down an octave.</p>
     <div class="panel">
-      ${select('Level','level',P.levels.map((_,i)=>[i+1,'Level '+(i+1)]))}
-      ${select('Major key','pKey',[[-1,'Random'],...L.roots.map((name,i)=>[i,name])])}
+      ${levelField()}${keyField()}${practiceFields()}
       ${lengthField()}
     </div>
+    <button class="primary wide" data-go="setup">${icon('setup')}Listen to progressions</button>
     <div class="choices"><button class="secondary" data-start="practice">Practise</button><button class="secondary" data-start="test">Test</button></div>
     ${data.exercise?.level?'<button class="wide primary" data-start="resume">Resume level '+data.exercise.level+' '+(data.exercise.mode==='test'?'test':'practice')+'</button>':''}
     <h2>Level ${level}${mastery?' · Mastered':''}</h2>
@@ -164,14 +170,7 @@ function progressionPage() {
         <div class="choices">${['Higher','Lower'].map((label,i)=>`<button class="secondary" data-preview="${id}" data-low="${i}">${icon('play')}${label}</button>`).join('')}</div>
         ${score?`<p>Tests · ${score.right} / ${score.count} correct</p>`:''}
       </div>`
-    }).join('')}
-    <h2>Listen</h2>
-    <div class="panel">
-      ${select('Pattern','pPattern',[[-1,'Entire level'],...ids.map(id=>[id,P.label(id)])])}
-      ${select('Repeats per group','pRepeats',[1,2,3,4].map(n=>[n,n]))}
-      <p>Two passes · Both registers · 80 BPM</p>
-      <button class="wide primary" data-start="sequence">${icon('play')}Listen</button>
-    </div>`
+    }).join('')}`
 }
 function progressionFeedback(q,row) {
   const options=row.answer===null?q.options:[...new Set([q.quality,row.answer])]
@@ -180,15 +179,70 @@ function progressionFeedback(q,row) {
     <p>${P.names(q.root,q.quality)} · ${q.lower?'Lower':'Higher'} register</p>
     <div class="answers sequences">${options.map(id=>`<button data-compare="${id}" class="secondary">${icon('play')}${P.label(id)}</button>`).join('')}</div>
     <button class="secondary wide" id="opposite">${icon('play')}Hear ${P.label(q.quality)} ${q.lower?'higher':'lower'}</button>
-    <button class="primary wide" id="advance">Next progression</button>`
+`
+}
+function listeningPlan(path) {
+  const track=path==='progressions'?P.plan(data.settings,()=>0):L.plan(data.settings,()=>0)
+  return labels.prepare(track,data.settings.voice)
 }
 function setup() {
-  return title('Listening session','chords','Chords')+`<button class="strip" data-go="progressions">${icon('setup')}Listen to progressions ${icon('arrow')}</button><p>Ten groups of piano chords. When you select both, each pair shares a root.</p>
-  <div class="panel">${select('Patterns','pattern',[[-1,'Major & minor'],[0,'Major'],[1,'Minor']])}
-  ${rootField()}${select('Repetitions','repeats',Array.from({length:8},(_,i)=>[i+1,i+1]))}</div>
-  <button class="primary wide" data-start="listen">${icon('play')}Start listening · ${time(10*(data.settings.repeats*2.5+2))}</button>
-  ${data.track && data.track.offset<data.track.duration?'<button class="secondary wide" data-start="continue">Resume previous session</button>':''}
-  <p>Lock your screen after playback starts. Background controls depend on your browser.</p>`
+  const s=data.settings
+  const sequence=s.listenPath==='progressions'
+  const track=listeningPlan(s.listenPath)
+  const missing=labels.missing(track)
+  const hint=s.voice==='off'?'Piano only.':track.embedded?'Recorded labels play in the track and saved WAV.':
+    labels.supported()?'Device voice needs the page open. Record your labels for lock screen and WAV audio.':
+    'Device speech unavailable. Record your labels to enable spoken audio.'
+  return title('Listen')+`
+    <div class="switcher" role="group" aria-label="Listening category">
+    ${['Chords','Progressions'].map((name,i)=>`<button data-path="${name.toLowerCase()}" aria-pressed="${sequence===!!i}">${name}</button>`).join('')}</div>
+    <div class="panel">
+    ${sequence?`${levelField()}
+      ${select('Pattern','pPattern',[[-1,'Entire level'],...P.ids(s.level).map(id=>[id,P.label(id)])])}
+      ${keyField()}${select('Repeats per group','pRepeats',[1,2,3,4].map(n=>[n,n]))}`:
+      `${select('Pattern','pattern',[[-1,'Major & minor'],[0,'Major'],[1,'Minor']])}
+      ${rootField()}${select('Repeats per group','repeats',Array.from({length:8},(_,i)=>[i+1,i+1]))}`}
+    </div>
+    <div class="panel">
+      ${select('Announce','voice',[['before','Before group'],['after','After group'],['off','Off']])}
+      <label class="row field">Continuous playback<input type="checkbox" id="continuous" ${s.loop?'checked':''}></label>
+      <p>${hint}</p>
+      ${s.voice!=='off'?`<button class="link wide" data-go="voices">${missing.length?'Record '+missing.length+' missing label'+(missing.length===1?'':'s'):'Manage voice labels'}</button>`:''}
+    </div>
+    <button class="primary wide" data-start="${sequence?'sequence':'listen'}">${icon('play')}Start listening · ${time(track.duration)}${s.loop?' loop':''}</button>
+    <p>${sequence?cueHelp(s.level)+' Two passes in both registers.':'Ten groups. Major and minor share a root when paired.'}</p>
+    ${data.track && data.track.offset<data.track.duration?'<button class="secondary wide" data-start="continue">Resume previous session</button>':''}`
+}
+function voices() {
+  const track=listeningPlan(data.settings.listenPath)
+  const required=new Set(track.blocks.flatMap(b=>labels.ids(track.level,b.quality)))
+  const available=!!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder)
+  return title('Voice labels','setup','Listen')+`
+    <p>Record each label once. LearnTone adds the recordings to your audio file for hands-free listening. They stay in this browser unless you share the WAV.</p>
+    <p>${available?'Tap Record, then speak when prompted. Recording stops after 2.4 seconds.':'Recording needs a browser with microphone support and HTTPS or localhost.'}</p>
+    <p role="status" id="recordStatus"></p>
+    ${Object.entries(labels.words).filter(([id])=>required.has(id)).map(([id,word])=>
+      `<div class="voice-row record"><b>${word}</b>
+      ${labels.clips[id]?`<button data-hear="${id}" aria-label="Play ${word}">${icon('play')}</button><button data-remove="${id}">Delete</button>`:
+        `<button class="link" data-record="${id}" ${available?'':'disabled'}>Record</button>`}</div>`).join('')}
+    <button class="wide secondary" data-go="setup">Back to Listen</button>`
+}
+let recording=false
+async function recordLabel(id) {
+  if(recording) return
+  recording=true
+  player.stop()
+  const status=find('recordStatus')
+  status.textContent='Waiting for microphone…'
+  try {
+    await labels.capture(id,message=>{status.textContent=message})
+    if(page==='voices' && labels.clips[id]) {
+      paint()
+      find('recordStatus').textContent='Saved “'+labels.words[id]+'”. Tap play to check it.'
+    }
+  } catch(error) {
+    status.textContent=error.name==='NotAllowedError'?'Microphone access was denied.':error.message
+  } finally {recording=false}
 }
 function progress() {
   return title('Your progress')+stats()+`<h2>Level 1 · ${L.mastered(data.tested)?'Mastered':'In progress'}</h2>
@@ -326,21 +380,32 @@ function exercise() {
   const q=ex.q
   const test=ex.mode==='test'
   const row=ex.feedback
-  const index=ex.rows.length+1
+  const index=test?ex.rows.length+1:ex.practiceStats.count+ex.practiceStats.revealed+Number(!row)
+  const finished=!test && row && ex.length && index>=ex.length
   const label=ex.level?P.label:nameOf
   const subject=ex.level?'progression':'chord'
   const feedback=ex.level && row?progressionFeedback(q,row):row?`<h2 role="status">${row.answer===null?'Answer revealed':row.correct?'Correct!':'It was '+nameOf(row.quality).toLowerCase()}</h2>
     <p>${L.roots[q.root]} ${nameOf(q.quality).toLowerCase()} · ${L.spell(q.root,q.quality).join(' · ')}<br>The third is ${q.quality?'three':'four'} semitones above the root.</p>
     <div class="choices">${[q.quality,1-q.quality].map(i=>`<button class="secondary" data-compare="${i}">${icon('play')}${nameOf(i)}</button>`).join('')}</div>
-    <button class="primary wide" id="advance">Next chord</button>`:''
+`:''
   return `<button class="back" data-go="${ex.level?'progressions':'chords'}">${icon('back')}${ex.level?'Progressions':'Chords'}</button>
-    <div class="row"><small>${test?'Test':'Practise'} · Level 0${ex.level||1}</small><span>${test?index+' / '+ex.length:ex.level?'Listen after the pause':rootLabel(ex.root)}</span></div>
-    ${test?`<progress value="${index-1}" max="${ex.length}"></progress>`:''}
+    <div class="row"><small>${test?'Test':'Practise'} · Level 0${ex.level||1}</small><span>${ex.length?index+' / '+ex.length:'Unlimited · '+index}</span></div>
+    ${ex.length?`<progress value="${index-1+Number(!!row)}" max="${ex.length}"></progress>`:''}
     <div class="focus"><h1>Which ${subject}?</h1>
     <button class="sound" id="replay" aria-label="Replay ${subject}">${icon('practice')}</button>
     <p>Replay ${subject}</p></div>
-    ${row?feedback:`<div class="${ex.level?'answers sequences':'choices'}">${q.options.map(i=>`<button data-answer="${i}" class="secondary">${label(i)}</button>`).join('')}</div>
-    ${test?'':'<button class="link wide" id="reveal">Reveal answer</button>'}`}`
+    ${row?feedback+`<button class="primary wide" id="${finished?'endPractice':'advance'}">${finished?'View summary':'Next '+subject}</button>`:`<div class="${ex.level?'answers sequences':'choices'}">${q.options.map(i=>`<button data-answer="${i}" class="secondary">${label(i)}</button>`).join('')}</div>
+    ${test?'':'<button class="link wide" id="reveal">Reveal answer</button>'}`}
+    ${!test && !finished?'<button class="link wide" id="endPractice">End practice</button>':''}`
+}
+let finishedPractice
+function practiceDone() {
+  const {count,right,revealed,level}=finishedPractice
+  const path=level?'progressions':'chords'
+  return title('Practice complete',path,level?'Progressions':'Chords')+`
+    <div class="panel"><h2>${count?percent(right,count):'No guesses'}</h2>
+    <p>${right} correct · ${count-right} incorrect · ${revealed} revealed</p></div>
+    <button class="primary wide" data-go="${path}">Back to ${path}</button>`
 }
 function results() {
   const h=data.history[resultIndex]
@@ -360,8 +425,8 @@ function results() {
   <button class="secondary wide" data-go="${h.level?'progressions':'chords'}">Back to ${h.level?'progressions':'chords'}</button>
   <h2>Answer review</h2>${h.rows.map((r,i)=>`<div class="row record">${i+1}. ${L.roots[r.root]} ${label(r.quality)} <span>${r.correct?'Correct':'Chose '+label(r.answer)} · ${r.seconds.toFixed(1)}s</span></div>`).join('')}`
 }
-const pages={home,training,chords,progressions:progressionPage,setup,settings,progress,exercise,results,theory:theoryPage,recall,buildScale,
-  listen:()=>'<button class="back" data-go="'+(data.track.level?'progressions':'setup')+'">'+icon('back')+'Listening session</button>'}
+const pages={home,training,voices,practiceDone,chords,progressions:progressionPage,setup,settings,progress,exercise,results,theory:theoryPage,recall,buildScale,
+  listen:()=>'<button class="back" data-go="setup">'+icon('back')+'Listening session</button>'}
 function paint() {
   document.documentElement.dataset.theme=data.settings.theme
   navigation()
@@ -373,6 +438,11 @@ function paint() {
 function go(next) {
   if(next!==page) {
     if(writable) find('warning').textContent=''
+    if(page==='voices') labels.stop()
+    if(next==='setup') {
+      if(page==='progressions' || page==='chords') data.settings.listenPath=page
+      if(page==='listen') data.settings.listenPath=data.track.level?'progressions':'chords'
+    }
     player.tick()
     player.stop(page==='listen')
     page=next
@@ -396,7 +466,8 @@ function replay() {
 function nextQuestion() {
   const ex=data.exercise
   ex.feedback=null
-  const retry=ex.retry?.[ex.rows.length] ?? ex.schedule?.[ex.rows.length]
+  const index=ex.mode==='test'?ex.rows.length:ex.practiceStats.count+ex.practiceStats.revealed
+  const retry=ex.retry?.[index] ?? ex.schedule?.[index]
   ex.q=ex.level?P.question(ex.level,ex.root,Math.random,retry):L.question(ex.root,Math.random,retry)
   go('exercise')
   started=performance.now()
@@ -404,18 +475,24 @@ function nextQuestion() {
 }
 function start(mode,retry,level) {
   if(mode==='sequence') {
-    data.track={...P.plan(data.settings),offset:0}
+    data.track={...labels.prepare(P.plan(data.settings),data.settings.voice),offset:0}
     activity('Listening · Progressions')
     mode='continue'
   }
   if(['listen','continue','pair'].includes(mode)) {
     if(mode!=='continue') {
-      data.track={...L.plan(mode==='pair'?{...data.settings,pattern:-1}:data.settings),offset:0}
+      const plan=L.plan(mode==='pair'?{...data.settings,pattern:-1}:data.settings)
+      data.track={...labels.prepare(plan,data.settings.voice),offset:0}
       activity('Listening · Chords')
+    }
+    if(data.track.embedded && labels.missing(data.track).length) {
+      find('warning').textContent='Voice labels changed. Start a new listening session.'
+      return
     }
     data.last='listen'
     go('listen')
-    player.load(data.track,data.track.offset,data.settings.loop).catch(warn)
+    try {player.load(data.track,data.track.offset,data.settings.loop).catch(warn)}
+    catch {find('warning').textContent='Could not load this track. Open Listen and start a new session.'}
     return
   }
   if(mode!=='resume' && data.exercise?.mode==='test' &&
@@ -429,7 +506,14 @@ function start(mode,retry,level) {
     if(!retry) level=page==='progressions'?data.settings.level:page==='listen'?data.track.level:undefined
     const root=level?(page==='listen'?data.track.key:data.settings.pKey):data.settings.root
     data.exercise={mode,retry,root,level,length:retry?.length||data.settings.length,rows:[]}
-    if(level && mode==='test' && !retry) data.exercise.schedule=P.testDeck(level,data.exercise.length)
+    if(mode==='practice') {
+      data.exercise.length=data.settings.practiceLength
+      data.exercise.practiceStats={right:0,count:0,revealed:0}
+      if(!level && data.exercise.length) {
+        data.exercise.schedule=L.practiceDeck(data.exercise.length)
+      }
+    }
+    if(level && data.exercise.length && !retry) data.exercise.schedule=P.testDeck(level,data.exercise.length)
     activity((mode==='test'?'Test':'Practice')+' · '+(level?'Progressions':'Chords'))
     nextQuestion()
   }
@@ -442,9 +526,18 @@ function answer(value) {
   player.stop()
   if(ex.mode==='practice') {
     L.record(ex.level?data.progressions:data,'practice',row)
+    const stats=ex.practiceStats
+    if(row.answer===null) stats.revealed++
+    else {stats.count++;stats.right+=Number(row.correct)}
     ex.feedback=row
     paint()
-    find('advance').focus({preventScroll:true})
+    if(data.settings.feedbackVoice) {
+      const clip=labels.recording(ex.level,row.quality)
+      if(clip) player.playPCM(clip).catch(warn)
+      else labels.speak(ex.level,row.quality)
+    }
+    const done=ex.length && stats.count+stats.revealed>=ex.length
+    find(done?'endPractice':'advance').focus({preventScroll:true})
   } else {
     ex.rows.push(row)
     if(ex.rows.length<ex.length) return nextQuestion()
@@ -457,7 +550,7 @@ function answer(value) {
 }
 document.addEventListener('change',event=>{
   const field=event.target
-  if(field.id==='loop') {
+  if(field.id==='loop' || field.id==='continuous') {
     audio.loop=data.settings.loop=field.checked
     save()
     return
@@ -474,6 +567,16 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button')
   if(!button || button.disabled) return
   const d=button.dataset
+  if(d.path) {
+    data.settings.listenPath=d.path
+    return paint()
+  }
+  if(d.record) return recordLabel(d.record)
+  if(d.hear && !recording) return player.playPCM(labels.clips[d.hear]).catch(warn)
+  if(d.remove && !recording) {
+    labels.remove(d.remove)
+    return paint()
+  }
   if(d.key) {
     data.settings.key=d.key
     return go('theory')
@@ -522,6 +625,14 @@ document.addEventListener('click',event=>{
     }
     case 'replay':return replay()
     case 'reveal':return answer(null)
+    case 'endPractice': {
+      const {practiceStats,level}=data.exercise
+      finishedPractice={...practiceStats,level}
+      activity('Practice · '+practiceStats.right+'/'+practiceStats.count+' correct')
+      data.exercise=null
+      data.last=null
+      return go('practiceDone')
+    }
     case 'advance':return nextQuestion()
     case 'retry':return start('test',data.history[resultIndex].rows.filter(r=>!r.correct),data.history[resultIndex].level)
     case 'reset':

@@ -1,5 +1,5 @@
-const cacheName = 'learntone-8'
-const files = ['./','./index.html','./style.css','./player.js','./session.js','./learning.js','./theory.js','./progressions.js','./app.js','./piano.jpg',
+const cacheName = 'learntone-9'
+const files = ['./','./index.html','./style.css','./player.js','./session.js','./voice.js','./learning.js','./theory.js','./progressions.js','./app.js','./piano.jpg',
   './manifest.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)))

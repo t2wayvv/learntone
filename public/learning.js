@@ -24,7 +24,15 @@ globalThis.learning = (() => {
   const chooseRoot = (root,random) => root === -1 ? Math.floor(random()*12) : root
   function question(root, random=Math.random, retry) {
     const target = retry ?? {root:chooseRoot(root,random),quality:Math.floor(random()*2)}
-    return {root:target.root,quality:target.quality,options:random()<.5?[0,1]:[1,0],plays:0}
+    return {root:target.root??chooseRoot(root,random),quality:target.quality,options:random()<.5?[0,1]:[1,0],plays:0}
+  }
+  function practiceDeck(length,random=Math.random) {
+    const cards=Array.from({length},(_,i)=>({quality:i%2}))
+    for(let i=length-1;i>0;i--) {
+      const j=Math.floor(random()*(i+1))
+      ;[cards[i],cards[j]]=[cards[j],cards[i]]
+    }
+    return cards
   }
   function assess(q,answer,seconds) {
     if (!q.options.includes(answer) && answer!==null) throw Error('Invalid choice')
@@ -62,7 +70,7 @@ globalThis.learning = (() => {
   const progressionStats=()=>({practice:{},tested:{},exposure:{},tests:0,streak:0,reveals:0})
   const fresh = () => ({
     progressions:progressionStats(),
-    version:1, settings:{theme:'dark',key:'C',direction:'mixed',rounds:2,level:1,pKey:0,pPattern:-1,pRepeats:2,root:0,pattern:-1,repeats:4,length:10,loop:false},
+    version:1, settings:{theme:'dark',listenPath:'chords',voice:'before',feedbackVoice:1,practiceLength:0,key:'C',direction:'mixed',rounds:2,level:1,pKey:0,pPattern:-1,pRepeats:2,root:0,pattern:-1,repeats:4,length:10,loop:false},
     theory:{},listening:0, exposure:[0,0],practice:[empty(),empty()],tested:[empty(),empty()],
     history:[], tests:0, reveals:0, streak:0, activity:[],last:null, track:null, exercise:null
   })
@@ -70,7 +78,13 @@ globalThis.learning = (() => {
     const data = JSON.parse(json || 'null')
     if (!data) return fresh()
     if (data.version!==1) throw Error('Unknown progress format')
-    return {...fresh(),...data,settings:{...fresh().settings,...data.settings}}
+    const restored={...fresh(),...data,settings:{...fresh().settings,...data.settings}}
+    // Older practice sessions never had an endpoint.
+    if(restored.exercise?.mode==='practice' && !restored.exercise.practiceStats) {
+      restored.exercise.length=0
+      restored.exercise.practiceStats={count:0,right:0,revealed:0}
+    }
+    return restored
   }
   function record(data, mode, row) {
     if(row.answer===null) {data.reveals++;return}
@@ -94,5 +108,5 @@ globalThis.learning = (() => {
     return count>=minimum && stats.every(s=>s.roots.length>=2 && s.right/s.count>=weakest)
       && stats.reduce((sum,s)=>sum+s.right,0)/count>=accuracy
   }
-  return {qualities,roots,degree,chord,spell,question,assess,plan,summary,fresh,restore,record,complete,mastered}
+  return {qualities,roots,degree,chord,spell,question,practiceDeck,assess,plan,summary,fresh,restore,record,complete,mastered}
 })()

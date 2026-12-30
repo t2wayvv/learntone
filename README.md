@@ -2,7 +2,7 @@
 
 Listen first. Test second. Master through repetition.
 
-LearnTone is a mobile-first ear training website with an independent Music Theory section. The home screen opens a two-minute listening session by default. Choose Chords to compare major and minor, practise with feedback or take a 5, 10, 15 or 20-question test. Listen lets you select one or both patterns, a fixed or random root and one to eight repetitions. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. Progressions includes 13 numbered patterns across four levels. Melodies are planned. See [the checklist](ROADMAP.md).
+LearnTone is a mobile-first ear training website with an independent Music Theory section. The home screen starts a major and minor listening session. Choose Chords to compare major and minor, practise with feedback or take a 5, 10, 15 or 20-question test. Listen switches between Chords and Progressions, with pattern, root or key, repeats, announcements and continuous playback controls. Theory supports all 15 major key signatures, recall in both directions and building scales from memory. Progressions includes 13 numbered patterns across four levels. Melodies are planned. See [the checklist](ROADMAP.md).
 
 ## Run on your Mac
 
@@ -26,9 +26,19 @@ A phone accessing the Mac's LAN address needs trusted HTTPS for the [service wor
 6. Stop playback. In Safari tap **Share → Add to Home Screen**, enable **Open as Web App** if offered and tap **Add**. [Apple's installation guide](https://support.apple.com/guide/iphone/turn-a-website-into-an-app-iphea86e5236/ios) covers different Safari layouts. Launch the icon while online, confirm **Home Screen** and wait for **Offline ready**. Repeat the checklist.
 7. After testing, stop the server with Control-C. Disable the LearnTone trust switch, then remove its profile in **General → VPN & Device Management**. Remove the test icon if finished. Keep .local private or discard it after removing trust.
 
+## Hands-free listening and spoken answers
+
+1. Open Listen, choose Chords or Progressions and select your pattern. Pick Before group, After group or Off. Continuous playback repeats the same generated track. Set up and check playback before travelling.
+2. With no saved labels, supported browsers use live English speech in the foreground. Timing and offline availability depend on the device. Live speech is outside the WAV, so it may pause or overlap, especially when another app is active. The piano plays on its own if speech is unavailable.
+3. For voice inside the WAV, use Record missing labels in Listen over HTTPS or localhost. Grant microphone permission only if you want to record. Tap Record, say the displayed words once when prompted and let the 2.4-second recording finish. Check each label with Play. Use Delete to remove and re-record it. The site stores trimmed recordings in this browser under learntone.voice.* and never uploads them. Clear them separately from Reset progress. Deleting browser data also removes them.
+4. Save all labels needed by your selection, then start a new session. Check the player says recorded prompts are included. Save WAV includes those recordings. Test the file in Files and test locking the phone separately in Safari and the installed site. Changing the selection can require additional labels.
+5. For active practice select Unlimited, 10 or 20 questions. End practice opens a summary at any time. Reveals are counted separately. Speak answers announces the correct label after choosing or revealing. Tests never announce answers.
+
+The audio engine uses public/voice.js to assemble recorded numbers and chord names into the session. A complete label set is required for embedded speech. Microphone capture uses MediaRecorder and Web Audio. No speech-generation API is needed by the site.
+
 ## Listening checklist
 
-Choose Listen, both qualities, C and four repetitions. Start at low volume. Use a silent app like Notes when switching. Avoid competing media or force-quitting LearnTone during playback. Record iPhone model, iOS version, speaker or headphones, Low Power Mode and any interruption time.
+For the two-minute timing check choose Listen, both qualities, C, four repetitions, Announce off and continuous playback off. Start at low volume. Use a silent app like Notes when switching. Avoid competing media or force-quitting LearnTone during playback. Record iPhone model, iOS version, speaker or headphones, Low Power Mode and any interruption time.
 
 | Check | Safari | Home Screen |
 | --- | --- | --- |
@@ -44,8 +54,8 @@ If playback stops, note whether the timer froze, restarted or advanced silently.
 
 ## Implementation and evidence
 
-- public/learning.js defines root-relative triads [0,4,7] and [0,3,7], scale degrees, questions, scheduling and scoring. public/session.js renders at A4 = 440 Hz with C4 as the default root. Synthesised piano keys use slightly detuned strings, decaying partials and damped releases. Each chord uses four variations in strike timing, volume and release. No recordings, third-party libraries or speech are used. This is a test timbre. Sampled piano selection and commercial licence review remain open.
-- Each clip lasts two seconds. By default, four attacks spaced 2.5 seconds apart form a 12-second group including a longer final rest. Five major/minor pairs fill one 22,050 Hz mono PCM16 WAV of 5,292,044 bytes. Memory grows with duration. Do not extend this approach to hour-long sessions without mobile profiling and chunking or compression.
+- public/learning.js defines root-relative triads [0,4,7] and [0,3,7], scale degrees, questions, scheduling and scoring. public/session.js renders at A4 = 440 Hz with C4 as the default root. Synthesised piano keys use slightly detuned strings, decaying partials and damped releases. Each chord uses four variations in strike timing, volume and release. The piano uses no third-party samples. Optional speech is separate from piano synthesis. This is a test timbre. Sampled piano selection and commercial licence review remain open.
+- Each clip lasts two seconds. With announcements off, four attacks spaced 2.5 seconds apart form a 12-second group including a longer final rest. Five major/minor pairs fill one 22,050 Hz mono PCM16 WAV of 5,292,044 bytes. Memory grows with duration. Do not extend this approach to hour-long sessions without mobile profiling and chunking or compression.
 - public/player.js creates one in-memory blob URL for the native HTML audio player and download. The play gesture starts a complete track. No background JavaScript timers schedule notes. The label follows playback time. Media Session metadata and controls are optional and browser-dependent.
 - public/sw.js caches only the static shell and icons. Audio is generated on demand. Increment the cache version with shell changes and close all old tabs for activation. Browser storage can be evicted.
 - scripts/ contains local development tooling only. The Render Blueprint runs the audio and site checks and publishes only **public**. No runtime server is required. Never publish the project root.
@@ -53,7 +63,7 @@ If playback stops, note whether the timer froze, restarted or advanced silently.
 
 ## Chord progressions
 
-Open Progressions from Ear Training or use the shortcut on Home. Choose a level and major key. The Higher and Lower buttons preview the same pattern with different registers. The first chord establishes the key. After a pause, count only the chords in the pattern. With Random selected, previews use C and questions and listening groups choose a random key.
+Open Progressions from Ear Training or use the shortcut on Home. Choose a level and major key. The Higher and Lower buttons preview the same pattern with different registers. Level 1 starts directly with chord 1. In levels 2–4 a single high tonic note establishes the key, followed by a pause and the numbered chords. The cue is the same across each level so it cannot identify which pattern starts on 1. With Random selected, previews use C and questions and listening groups choose a random key.
 
 - public/progressions.js stores scale degrees, stacks diatonic thirds and shifts the complete triads on degrees 4 through 7 down an octave for the lower version. For example, in C major, 1–6 plays C4–E4–G4 then either A4–C5–E5 or A3–C4–E4.
 - Listen covers a pattern or an entire level twice, alternating registers for each pattern at 80 BPM. The same renderer supplies both interactive examples and the continuous WAV. Practice reveals the answer and lets you compare the opposite register. Replay and retry preserve the original question.

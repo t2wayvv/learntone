@@ -18,6 +18,9 @@
 - [x] 3 · Progressions. First four levels (13 patterns), Nashville numbers, major diatonic qualities, tonic cue and clear boundaries. Higher and lower registers, transposition, rotation and distractor checks.
 - [ ] Validate progression audio and cues on phone speakers, headphones and the lock screen.
 - [ ] 4 · Melodies. First 15 patterns, equal durations and reference tonic in all modes. Test degree conversion, octave boundaries and contour.
+- [x] Unified Listen controls, continuous playback, spoken labels before or after a group, local voice recording and embedded WAV export.
+- [x] Unlimited and finite practice with optional spoken answers. Removed the extra opening chord.
+- [ ] Check device speech, microphone recording, saved WAV and lock-screen playback on iPhone. Add a bundled voice pack when available.
 - [ ] 5 · Session builder. Pattern and level selection, duration, repetitions, order, key subsets, tempo, beats, gaps, progress and continuous playback. Profile short renders first. Evaluate compressed long sessions, spoken clips and export on device.
 - [ ] 6 · Piano sample selection and licensing, accessibility review, offline and update validation. Test iPhone Safari and standalone, Android Chrome, desktop Safari and Chrome.
 

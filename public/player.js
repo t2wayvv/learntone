@@ -6,13 +6,22 @@ find('mode').textContent = installed ? 'Home Screen' : 'Browser'
 
 const player = (() => {
   let track, context, source, url, last=0, seeking=false
+  let spoken=-1
   const blockAt = t => Math.min(track.blocks.length-1, Math.floor(t/track.group))
   function update() {
     if (!track) return
     const time = audio.currentTime
     const block=track.blocks[blockAt(time)]
     const {root,quality}=block
-    const repeat = Math.min(track.repeats,1+Math.floor(time%track.group/(track.step??2.5)))
+    const local=time%track.group
+    const leading=track.timing==='before'?track.slot:0
+    const repeat=Math.min(track.repeats,1+Math.floor(Math.max(0,local-leading)/(track.step??2.5)))
+    const prompt=track.slot && (local<leading || (track.timing==='after' && local>=track.group-track.slot))
+    if(!prompt) spoken=-1
+    if(prompt && !track.embedded && !audio.paused && !audio.ended && spoken!==blockAt(time)) {
+      spoken=blockAt(time)
+      labels.speak(track.level,quality)
+    }
     if(track.level) {
       const lower=progressions.variation(block,repeat-1).lower
       find('quality').textContent=progressions.label(quality)
@@ -22,7 +31,7 @@ const player = (() => {
       find('notes').textContent = learning.spell(root,quality).join('   ·   ')
     }
     find('status').textContent = audio.error ? 'Audio unavailable' : audio.ended ? 'Session complete' :
-      'Repeat '+repeat+' of '+track.repeats
+      prompt?'Spoken label':'Repeat '+repeat+' of '+track.repeats
   }
   function tick() {
     if (!track || seeking || audio.seeking) return
@@ -41,14 +50,16 @@ const player = (() => {
     player.savePosition(time)
     update()
   }
-  audio.onseeking=()=>{seeking=true}
+  audio.onseeking=()=>{seeking=true;spoken=-1;labels.cancel()}
+  audio.onplaying=update
   audio.onseeked=()=>{seeking=false; last=audio.currentTime;tick()}
   audio.ontimeupdate=tick
-  audio.onpause=tick
+  audio.onpause=()=>{spoken=-1;labels.cancel();tick()}
   audio.onended=tick
   audio.onerror=update
   document.addEventListener('visibilitychange',tick)
   function stop(unload=false) {
+    labels.cancel()
     if (source) {source.stop(); source.disconnect(); source=null}
     audio.pause()
     if (track && unload) {
@@ -60,10 +71,12 @@ const player = (() => {
     }
   }
   function playNote(root,quality,lower) {
+    return playPCM(lower===undefined?session.sample(root,quality):session.phrase({root,quality,lower}))
+  }
+  function playPCM(pcm) {
     stop()
     context ??= new (window.AudioContext || window.webkitAudioContext)()
     const ready=context.resume()
-    const pcm=lower===undefined?session.sample(root,quality):session.phrase({root,quality,lower})
     const buffer=context.createBuffer(1,pcm.length,session.rate)
     const channel=buffer.getChannelData(0)
     for (let i=0;i<pcm.length;i++) channel[i]=pcm[i]/32768
@@ -80,7 +93,9 @@ const player = (() => {
     url=URL.createObjectURL(new Blob([session.render(next)],{type:'audio/wav'}))
     track=next
     find('pathLabel').textContent=track.level?'PROGRESSIONS / LEVEL 0'+track.level:'CHORDS / LEVEL 01'
-    find('editSession').dataset.go=track.level?'progressions':'setup'
+    spoken=-1
+    find('voiceInfo').textContent=track.embedded?'Recorded prompts included in the WAV.':
+      track.slot?'Device voice · Keep LearnTone open for speech. Saved WAV contains piano only.':'Voice off'
     find('playPractice').textContent=track.level?'Practise this level':'Practise these chords'
     find('prev').ariaLabel=track.level?'Previous progression':'Previous chord'
     find('next').ariaLabel=track.level?'Next progression':'Next chord'
@@ -90,11 +105,13 @@ const player = (() => {
     audio.loop=find('loop').checked=loop
     audio.currentTime=offset
     update()
-    return audio.play()
+    const playing=audio.play()
+    update()
+    return playing
   }
   find('prev').onclick=()=>{audio.currentTime=Math.max(0,blockAt(audio.currentTime)-1)*track.group}
   find('next').onclick=()=>{audio.currentTime=((blockAt(audio.currentTime)+1)%track.blocks.length)*track.group}
-  return {playNote,load,stop,tick}
+  return {playNote,playPCM,load,stop,tick}
 })()
 if ('mediaSession' in navigator) {
   const media = navigator.mediaSession

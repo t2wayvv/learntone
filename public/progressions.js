@@ -46,10 +46,11 @@ globalThis.progressions = (() => {
     shuffle(options,random)
     return {options,root,quality,lower,plays:0}
   }
-  // One short tonic, a rest, then the numbered chords and a final gap.
+  // All first-level patterns establish their own tonic. Keep the same cue
+  // across each higher level so its presence cannot identify the answer.
   const beat=1.5
-  const cue=2
-  const spacing=id=>cue+patterns[id].length*beat+1
+  const cue=id=>ids(1).includes(id)?0:1.5
+  const spacing=id=>cue(id)+patterns[id].length*beat+1
   function plan({level,pKey,pPattern,pRepeats},random=Math.random) {
     const selected=pPattern<0?ids(level):[pPattern]
     const blocks=[]

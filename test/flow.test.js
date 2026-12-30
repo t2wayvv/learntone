@@ -221,3 +221,58 @@ test('Ear Training groups both playable paths and keeps Home shortcuts',()=>{
     active(page)
   }
 })
+
+test('Listen switches paths and announces once per group. Practice waits for feedback and tests stay quiet',()=>{
+  const {click,run,change,screen,audio}=app()
+  run(`globalThis.spoken=[]
+    globalThis.speechSynthesis={speak(line){spoken.push(line.text)},cancel(){}}
+    globalThis.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}`)
+  click({go:'setup'})
+  assert.match(screen(),/Continuous playback/)
+  click({path:'progressions'})
+  assert.match(screen(),/no extra cue/)
+  change('pPattern','2')
+  click({start:'sequence'})
+  assert.equal(run('spoken.join()'),'One, Six')
+  audio.currentTime=.5
+  audio.ontimeupdate()
+  assert.equal(run('spoken.length'),1)
+  click({go:'setup'})
+  click({path:'chords'})
+  change('voice','after')
+  click({start:'listen'})
+  assert.equal(run('spoken.length'),1)
+  audio.currentTime=12.1
+  audio.ontimeupdate()
+  assert.equal(run('spoken[1]'),'Major chord')
+  click({go:'chords'})
+  click({start:'practice'})
+  assert.equal(run('spoken.length'),2)
+  assert.match(screen(),/Unlimited/)
+  click({},'reveal')
+  assert.match(run('spoken[2]'),/^(Major|Minor) chord$/)
+  click({},'endPractice')
+  assert.match(screen(),/Practice complete/)
+  click({go:'chords'})
+  click({start:'test'})
+  click({answer:0})
+  assert.equal(run('spoken.length'),3)
+})
+
+test('finite practice balances qualities, excludes reveals and completes independently of tests',()=>{
+  const {click,run,change,screen}=app()
+  click({go:'chords'})
+  change('practiceLength','10')
+  click({start:'practice'})
+  assert.equal(run('data.exercise.schedule.filter(q=>q.quality===0).length'),5)
+  for(let i=0;i<10;i++) {
+    if(i===0) click({},'reveal')
+    else click({answer:run('data.exercise.q.quality')})
+    if(i<9) click({},'advance')
+  }
+  assert.match(screen(),/View summary/)
+  click({},'endPractice')
+  assert.match(screen(),/9 correct · 0 incorrect · 1 revealed/)
+  assert.equal(run('data.tests'),0)
+  assert.equal(run('data.exercise'),null)
+})

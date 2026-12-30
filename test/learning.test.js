@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import '../public/learning.js'
 import '../public/theory.js'
 import '../public/session.js'
+import '../public/voice.js'
 const L=globalThis.learning
 const T=globalThis.theory
 
@@ -159,20 +160,70 @@ test('the 13 progressions preserve Nashville degrees across keys and registers',
   }
 })
 
-test('higher and lower 1–6 have identical tonic cues and C4, then A4 or A3',()=>{
+test('1–6 starts directly with one C chord, then A4 or A3',()=>{
   const s=globalThis.listeningSession
   const track=P.plan({level:1,pKey:0,pPattern:2,pRepeats:2})
   const pcm=new Int16Array(s.render(track),44)
-  assert.equal(pcm.length,24*s.rate)
+  assert.equal(pcm.length,16*s.rate)
   for(const [index,lower] of [false,true,false,true].entries()) {
-    const offset=index*6*s.rate
-    const clip=pcm.slice(offset,offset+6*s.rate)
+    const offset=index*4*s.rate
+    const clip=pcm.slice(offset,offset+4*s.rate)
     assert.deepEqual(clip,s.phrase({root:0,quality:2,lower}))
-    assert.ok(clip.slice(s.rate,2*s.rate).every(x=>x===0))
-    assert.deepEqual(clip.slice(0,3.5*s.rate),pcm.slice(0,3.5*s.rate))
-    assert.deepEqual(clip.slice(3.5*s.rate,4.5*s.rate),s.sample(lower?-3:9,1).slice(0,s.rate))
-    assert.ok(clip.slice(5*s.rate).every(x=>x===0))
+    assert.deepEqual(clip.slice(0,s.rate),s.sample(0,0).slice(0,s.rate))
+    assert.deepEqual(clip.slice(1.5*s.rate,2.5*s.rate),s.sample(lower?-3:9,1).slice(0,s.rate))
+    assert.ok(clip.slice(3*s.rate).every(x=>x===0))
   }
+})
+
+test('higher levels use a consistent short tonic note regardless of starting degree',()=>{
+  const s=globalThis.listeningSession
+  for(const id of P.ids(1)) assert.equal(P.cue(id),0)
+  const clips=[3,4,7,9].map(quality=>s.phrase({root:0,quality,lower:false}))
+  for(const clip of clips) {
+    assert.ok(clip.slice(0,s.rate*.55).some(x=>x!==0))
+    assert.ok(clip.slice(s.rate*.55+1,s.rate*1.5).every(x=>x===0))
+    assert.deepEqual(clip.slice(0,s.rate*1.5),clips[0].slice(0,s.rate*1.5))
+  }
+})
+
+test('local labels play in order once per group, before or after, without overwriting piano',()=>{
+  const s=globalThis.listeningSession
+  const voice=globalThis.labels
+  const base=P.plan({level:1,pKey:0,pPattern:2,pRepeats:2})
+  assert.deepEqual(voice.missing(base),['1','6'])
+  assert.deepEqual(voice.ids(3,7),['6','4','1','5'])
+  voice.clips[1]=new Int16Array(2000).fill(123)
+  voice.clips[6]=new Int16Array(2500).fill(456)
+  const words=voice.recording(1,2)
+  assert.equal(words[0],123)
+  assert.equal(words[2000+Math.round(.12*s.rate)],456)
+  const bare=new Int16Array(s.render(base),44)
+  for(const timing of ['before','after']) {
+    const track=voice.prepare(base,timing)
+    assert.ok(track.embedded)
+    const pcm=new Int16Array(s.render(track),44)
+    assert.equal(pcm.length,track.duration*s.rate)
+    for(let i=0;i<base.blocks.length;i++) {
+      const start=i*track.group*s.rate
+      const spoken=start+(timing==='before'?0:base.group*s.rate)
+      const piano=start+(timing==='before'?track.slot*s.rate:0)
+      assert.deepEqual(pcm.slice(spoken,spoken+words.length),words)
+      assert.deepEqual(pcm.slice(piano,piano+base.group*s.rate),bare.slice(i*base.group*s.rate,(i+1)*base.group*s.rate))
+    }
+  }
+  assert.equal(voice.prepare(base,'off'),base)
+  assert.deepEqual(voice.ids(null,0),['major'])
+  assert.deepEqual(voice.ids(null,1),['minor'])
+})
+
+test('voice conversion handles silence and resamples microphone input',()=>{
+  const voice=globalThis.labels
+  assert.throws(()=>voice.convert(new Float32Array(4000),48000),/quiet/)
+  const input=new Float32Array(48000)
+  input.fill(.3,12000,36000)
+  const converted=voice.convert(input,48000)
+  assert.ok(converted.length>11025 && converted.length<22050)
+  assert.equal(Math.max(...converted),18500)
 })
 
 test('test schedules cover both registers and offer distinct same-level choices',()=>{

@@ -112,9 +112,17 @@ globalThis.listeningSession = (() => {
         pcm[offset+i]=Math.round(sound[i]*fade)
       }
     }
-    play(P.triad(root,1,false),0,1)
+    const cue=P.cue(quality)
+    if(cue) {
+      const midi=P.triad(root,1,false)[0]+12
+      if(!keys.has(midi)) keys.set(midi,pianoKey(midi))
+      const sound=keys.get(midi)
+      for(let i=0;i<rate*.55;i++) {
+        pcm[i]=Math.round(6500*sound[i]*Math.min(1,(rate*.55-i)/(.14*rate)))
+      }
+    }
     P.patterns[quality].forEach((degree,i)=>{
-      play(P.triad(root,degree,lower),P.cue+i*P.beat,P.beat-.1)
+      play(P.triad(root,degree,lower),cue+i*P.beat,P.beat-.1)
     })
     return pcm
   }
@@ -142,6 +150,13 @@ globalThis.listeningSession = (() => {
     const blocks = track?.blocks ?? Array.from({length:10},(_,i)=>({root:0,quality:i%2}))
     for (const [index,block] of blocks.entries()) {
       const start = index * (track?.group ?? group)
+      if(track?.embedded) {
+        const voice=labels.recording(track.level,block.quality)
+        if(!voice || voice.length>track.slot*rate) throw Error('Voice prompts changed. Start a new session.')
+        const at=start+(track.timing==='after'?track.group-track.slot:0)
+        for(let i=0;i<voice.length;i++) header.setInt16(44+2*(at*rate+i),voice[i],true)
+      }
+      const musicStart=start+(track?.timing==='before'?track.slot:0)
       for (let n = 0; n < (track?.repeats ?? repeats); n++) {
         let clip
         if(track?.level) {
@@ -151,7 +166,7 @@ globalThis.listeningSession = (() => {
           if (!clips.has(id)) clips.set(id,sample(block.root,block.quality,n,keys))
           clip = clips.get(id)
         }
-        const offset = (start + n * (track?.step ?? spacing)) * rate
+        const offset = (musicStart + n * (track?.step ?? spacing)) * rate
         for (let i = 0; i < clip.length; i++) header.setInt16(44 + 2*(offset+i), clip[i], true)
       }
     }
